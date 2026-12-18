@@ -38,7 +38,7 @@ The work does not have to be code. You need a goal, steps that separate agents c
 | Build | Add an API, its client and its docs | The tests and an end-to-end run pass |
 | Debug | Find why a job hangs one time in ten | A check that shows the hang, then passes after the fix |
 | Refactor or migrate | Move 40 files to a new library | The tests pass before and after, and no old import is left |
-| Research | Compare six vendors from their own documents | Each claim has a source that a second agent opened |
+| Research | Compare six vendors from their own documents | A second agent opens the source of each statement |
 | Write | A report, a guide or a set of product pages | Required sections, working links and a review against the brief |
 | Data | Clean and join several exports | Row counts, totals and required fields match |
 | Audit | Review a change to sign-in or payments | Each finding has a command that reproduces it |
@@ -69,13 +69,13 @@ The plugin runs on macOS and Linux. On Windows, use WSL.
 
 Describe the work in your own words. Claude loads the main skill when the task is a good fit:
 
-> The date parser and the CSV export both have failing tests. They don't share any files. Fix each one with its own agent, and prove that both fixes work.
+> The date parser and the CSV export both have failing tests. They don't share any files. Fix each one with its own agent, and run the tests again at the end.
 
 Claude then writes the done check, starts one builder for each bug, reruns their checks and asks a reviewer to look at the joined change.
 
 You can also name the skill, or open the run yourself with `/multi-agent-loop:start`.
 
-### What the proof looks like
+### An example check
 
 This example is made up, but the output has the same form as a real run. A launcher sometimes hangs. The check runs on the broken code first:
 
@@ -86,7 +86,7 @@ mal-rerun --red "/data/mal" "s1" -- bash verify-launch.sh
   RED ok
 ```
 
-`RED ok` means that the check can see the fault. A builder then fixes the launcher and reports `exit=0`. The orchestrator tests that claim:
+`RED ok` means that the check can see the fault. A builder then fixes the launcher and reports `exit=0`. The orchestrator runs the same check again:
 
 ```
 mal-rerun --claim 0 -- bash verify-launch.sh
@@ -103,7 +103,7 @@ The skill helps Claude choose. It uses several agents when the steps can go to s
 
 ## How a run works
 
-<img src="assets/how-a-run-works.webp" width="100%" alt="Cartoon workflow map with six steps. The orchestrator sets the target and splits the work. Builders A, B and C build. The orchestrator reruns the check, an owl reviews the result, and the orchestrator closes the run. A failed check returns to the builders. A proven finding returns to step 1 as a new check. Lessons go to the next run.">
+<img src="assets/how-a-run-works.webp" width="100%" alt="Cartoon workflow map with six steps. The orchestrator sets the target and splits the work. Builders A, B and C build. The orchestrator reruns the check, an owl reviews the result, and the orchestrator closes the run. A failed check returns to the builders. A confirmed finding returns to step 1 as a new check. Lessons go to the next run.">
 
 1. **Set the target.** Write the goal, the limits and the done check. Run the check and see it fail.
 2. **Split the work.** Each task gets its own files and its own check. Two tasks that need the same file become one task, or they run in order.
@@ -135,7 +135,7 @@ Claude can load most of these when it needs them. You can also type them. Only y
 | Command | Use it to |
 |---|---|
 | `/multi-agent-loop:start` | Open a run and read the lessons that match the task |
-| `/multi-agent-loop:verify` | Write the done check, prove that it fails, or test a claim |
+| `/multi-agent-loop:verify` | Write the done check, see it fail on the fault, or run an agent's check again |
 | `/multi-agent-loop:pause` | Stop with a note for later, or continue a paused run |
 | `/multi-agent-loop:learn` | Read, add or tidy lessons |
 | `/multi-agent-loop:end` | Close the run |
@@ -147,7 +147,7 @@ Claude can load most of these when it needs them. You can also type them. Only y
 |---|---|
 | `/multi-agent-loop:arena` | A hard design has several good answers. Three agents try it, a judge scores them, and the best parts are combined |
 | `/multi-agent-loop:swarm` | The job is wide: a large search, a race between ideas, or one change in many files |
-| `/multi-agent-loop:interrogate` | A change is risky. Several reviewers try to break it, and only faults that a rerun proves count |
+| `/multi-agent-loop:interrogate` | A change is risky. Several reviewers try to break it, and a fault counts when a second run shows it |
 | `/multi-agent-loop:batch` | You have many separate prompts that do not need your files or commands. See [Batch processing](#batch-processing) |
 
 ## What the hooks do
@@ -271,7 +271,7 @@ When a session nears its context limit, Claude Code replaces the history with a 
 - The open run, its done check and the decision log are files. A summary cannot change them.
 - After each compaction, a hook tells Claude that the run is open, names the done check and asks it to load the skill again.
 - The gates read the check from disk, so they work the same after a compaction.
-- `/multi-agent-loop:pause` writes a note with the goal, what is proven, what is only claimed and the next step. A new session can continue from that note with a clean context.
+- `/multi-agent-loop:pause` writes a note with the goal, what was checked, what is still unchecked and the next step. A new session can continue from that note with a clean context.
 
 Claude Code compacts by itself, and you do not need to do it by hand during a run. Between two unrelated jobs, use `/clear`. It costs nothing, while `/compact` must first read the whole conversation.
 

@@ -2,7 +2,7 @@
   "name": "multi-agent-loop",
   "displayName": "Multi-Agent Loop",
   "version": "1.2.0",
-  "description": "For multi-step jobs. One agent plans, others build, the planner reruns the tests, and an agent that had no part in the work looks for what they missed. Each run leaves notes for the next one.",
+  "description": "For multi-step jobs. One agent plans, others build, the planner reruns the tests, and an agent that had no part in the work reviews the result. Each run leaves notes for the next one.",
   "author": { "name": "JoshOsullivan-au", "url": "https://github.com/JoshOsullivan-au" },
   "homepage": "https://github.com/JoshOsullivan-au/multi-agent-loop",
   "repository": "https://github.com/JoshOsullivan-au/multi-agent-loop",
