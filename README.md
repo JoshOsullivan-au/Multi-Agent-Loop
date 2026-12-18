@@ -2,11 +2,11 @@
 
 ![Vintage cartoon workshop: a conductor directs three robot workers along a looping conveyor belt, an owl inspector approves one gear, a cracked gear returns to a worker, and a guard dog sits on a locked safe](assets/readme-hero.webp)
 
-This [Claude Code](https://code.claude.com/docs) plugin runs a multi-step job with a team of agents. One agent plans the work and hands it out. The others build it. When a builder reports back, the planner runs the tests again itself, and then an agent that had no part in the job reviews the result. Anything it finds goes back to be fixed.
+This plugin for [Claude Code](https://code.claude.com/docs) and [Codex](https://learn.chatgpt.com/docs) runs a multi-step job with a team of agents. One agent plans the work and hands it out. The others build it. When a builder reports back, the planner runs the tests again itself, and then an agent that had no part in the job reviews the result. Anything it finds goes back to be fixed.
 
 Use it for anything that takes more than one step: building a feature, moving to a new library, chasing a bug, researching, writing or auditing.
 
-[Uses](#what-you-can-run) · [Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Hooks](#what-the-hooks-do) · [Long runs](#let-a-run-work-alone) · [Results](#results) · [Tokens](#tokens-and-long-runs) · [Batches](#batch-processing) · [Limits](#known-limits)
+[Uses](#what-you-can-run) · [Install](#install) · [Codex](#use-it-in-codex) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Hooks](#what-the-hooks-do) · [Long runs](#let-a-run-work-alone) · [Results](#results) · [Tokens](#tokens-and-long-runs) · [Batches](#batch-processing) · [Limits](#known-limits)
 
 ## The problem it solves
 
@@ -46,7 +46,7 @@ Some results need judgement, like a report or a design. The check covers what ca
 
 ## Install
 
-Type these two lines in Claude Code:
+For Codex, see [Use it in Codex](#use-it-in-codex). For Claude Code, type these two lines in a session:
 
 ```
 /plugin marketplace add JoshOsullivan-au/multi-agent-loop
@@ -57,11 +57,44 @@ Then start a new session so the hooks load.
 
 | You need | For |
 |---|---|
-| Claude Code 2.1.292 or newer | Everything |
+| Claude Code 2.1.292 or newer, or Codex CLI 0.164.0 or newer | Everything |
 | bash, and Perl with `JSON::PP` (part of core Perl) | The hooks and the command-line tools |
 | [uv](https://docs.astral.sh/uv/) | Batches only |
 
 The plugin runs on macOS and Linux. On Windows, use WSL.
+
+## Use it in Codex
+
+Codex runs the same skills, checks and gates, with OpenAI models. Run these two lines in a terminal:
+
+```bash
+codex plugin marketplace add JoshOsullivan-au/multi-agent-loop
+codex plugin add multi-agent-loop@multi-agent-loop
+```
+
+Then set it up once:
+
+1. Start Codex, open `/hooks`, and review and trust the plugin's hooks. Codex skips them until you do.
+2. Start a new session and type `$multi-agent-loop:setup`. It writes the five agents to your Codex agents folder, because a Codex plugin can't bring its own.
+3. Start one more session. The agents are ready.
+
+| Agent | Default model in Codex |
+|---|---|
+| `orchestrator`, `judge` | GPT-6.3 Astra, medium effort |
+| `builder` | GPT-6.2 Sol, high |
+| `reviewer` | GPT-6.2 Sol, medium |
+| `lookup` | GPT-6 Luna, high |
+
+The models you can use depend on your plan and your Codex version. Type `/model` to see yours, and use `$multi-agent-loop:setup` to choose others.
+
+These parts differ from Claude Code:
+
+- Skills start with `$`, as in `$multi-agent-loop:start`.
+- Codex has no event for a completed task, so the task gate doesn't run. The other two gates and the secret guard do.
+- The review panel workflow is only in Claude Code. `$multi-agent-loop:interrogate` does the same kind of review.
+- Batches still go to the Claude API.
+
+The [Codex notes](plugins/multi-agent-loop/skills/multi-agent-loop/references/codex.md) have the details. ChatGPT on the web doesn't run plugin hooks, so the gates and the secret guard work only in Codex on your own machine.
 
 ## Your first run
 
@@ -148,7 +181,7 @@ Claude can load most of these when it needs them. You can also type them. Only y
 
 ## What the hooks do
 
-A hook is code that Claude Code runs every time, whatever the model decides.
+A hook is code that Claude Code or Codex runs every time, whatever the model decides.
 
 **In every session**
 
@@ -196,7 +229,7 @@ The plugin's [guide to unattended runs](plugins/multi-agent-loop/skills/multi-ag
 
 ## Your data
 
-The plugin keeps lessons, role settings and run state in its own folder under `~/.claude/plugins/data/`. To use another folder, set `MAL_HOME` in the `env` block of your Claude Code settings.
+The plugin keeps lessons, role settings and run state in its own folder under `~/.claude/plugins/data/`. To use another folder, set `MAL_HOME` in the `env` block of your Claude Code settings. In Codex the folder is under `~/.codex/plugins/data/`.
 
 The hooks and tools send nothing over the network, with one exception: `mal-batch` calls the Claude API when you submit or read a batch.
 
@@ -204,7 +237,7 @@ If you uninstall the plugin, Claude Code deletes that folder. Add `--keep-data` 
 
 ## Results
 
-We measured the loop on 2026-12-18 with Sonnet 5.5. Each test starts Claude Code in a small project and grades what it did.
+We measured the loop on 2026-12-18 in Claude Code with Sonnet 5.5. Each test starts Claude Code in a small project and grades what it did.
 
 ### The same job, with and without the loop
 
@@ -333,6 +366,7 @@ Batches need uv and a Claude API sign-in: run `ant auth login`, or set `ANTHROPI
 
 - **The secret guard reads command text.** It catches accidents. It can't see inside `python -c` or a remote shell, and it won't stop a person who wants to get around it. The [notes on secrets](plugins/multi-agent-loop/skills/multi-agent-loop/references/secrets.md) list what it misses.
 - **A check covers what it tests.** The review step looks for the rest.
+- **Codex support is new.** The results above are from Claude Code. The Codex tests use the real Codex CLI, versions 0.164.0 and 0.179.0, with a stub model.
 - **The gates have no real-model eval yet.** Their tests use the real Claude Code CLI with a stub model, because the eval sandbox blocks the `mal-*` tools.
 
 ## Contribute

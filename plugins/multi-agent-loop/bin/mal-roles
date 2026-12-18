@@ -7,13 +7,19 @@
 # <store>/roles.conf may hold lines of the form
 #   builder = sonnet high
 #   budget = small            (small steps every default effort down once, large steps it up once)
-# A line for a role wins over the budget. The model is an alias that the Agent tool accepts.
+# A line for a role wins over the budget. In Claude Code the model is an alias that the Agent tool
+# accepts. In Codex, which sets CODEX_THREAD_ID for each command, it is an OpenAI model ID.
 # A bad line stops the command with its line number, so a typo never falls back in silence.
 . "$(dirname "$0")/../scripts/lib.sh" || exit 1
 
 [ $# -ge 1 ] && [ $# -le 2 ] || { sed -n '4,5s/^# *//p' "$0" >&2; exit 64; }
+# Claude Code started from a Codex shell inherits CODEX_THREAD_ID, so its own copy does not count.
+case "$(cd "$(dirname "$0")" && pwd)" in
+  "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/*) codex=${MAL_FOR_CODEX:-} ;;
+  *) codex=${MAL_FOR_CODEX:-${CODEX_THREAD_ID:-}} ;;
+esac
 mal_store "$1" || { echo "mal-roles: no store path" >&2; exit 1; }
-perl -e '
+FOR_CODEX=$codex perl -e '
   use strict; use warnings;
   my ($path, $want) = @ARGV;
   my @effort = qw(low medium high xhigh max);
@@ -26,6 +32,17 @@ perl -e '
     [lookup       => "haiku",  "low"],
     [batch        => "haiku",  "low"],
   );
+  my $models = qr/^(?:fable|opus|sonnet|haiku|inherit)$/;
+  if ($ENV{FOR_CODEX}) {
+    @default = (
+      [orchestrator => "gpt-6.3-astra", "medium"],
+      [builder      => "gpt-6.2-sol",   "high"],
+      [judge        => "gpt-6.3-astra", "medium"],
+      [reviewer     => "gpt-6.2-sol",   "medium"],
+      [lookup       => "gpt-6-luna",    "high"],
+    );
+    $models = qr/^(?:gpt-[\w.-]+|inherit)$/;
+  }
   my %known = map { $_->[0] => 1 } @default;
   my (%set, $budget);
   if (open my $fh, "<", $path) {
@@ -41,7 +58,7 @@ perl -e '
         next;
       }
       $known{$k} or $fail->("unknown role $k");
-      $m =~ /^(?:fable|opus|sonnet|haiku|inherit)$/ or $fail->("unknown model $m");
+      $m =~ $models or $fail->("unknown model $m");
       defined $e && exists $step{$e} or $fail->("effort is one of @effort");
       $set{$k} = [$m, $e];
     }

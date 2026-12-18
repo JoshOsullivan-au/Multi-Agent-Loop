@@ -14,6 +14,15 @@ def check(ok, text):
 manifest = json.loads((plugin / ".claude-plugin/plugin.json").read_text())
 market = json.loads((repo / ".claude-plugin/marketplace.json").read_text())
 hooks = json.loads((plugin / "hooks/hooks.json").read_text())
+codex = json.loads((plugin / ".codex-plugin/plugin.json").read_text())
+codex_market = json.loads((repo / ".agents/plugins/marketplace.json").read_text())
+for key in ("name", "version", "description", "author", "homepage", "repository", "license", "keywords"):
+    check(codex[key] == manifest[key], f"the Codex and Claude Code manifests differ in {key}")
+check(not (plugin / "plugin.json").exists(), "Codex 0.164.0 drops the hooks of a plugin with a root plugin.json")
+for key in ("hooks", "onboardingSkill"):
+    check((plugin / codex[key]).is_file(), f"Codex manifest: no file for {key}")
+check(codex_market["name"] == market["name"], "the two marketplaces have different names")
+check((repo / codex_market["plugins"][0]["source"]["path"]).samefile(plugin), "Codex marketplace source is wrong")
 check(market["plugins"][0]["name"] == manifest["name"], "marketplace and plugin names differ")
 check((repo / market["plugins"][0]["source"]).samefile(plugin), "marketplace source is wrong")
 check(f"## {manifest['version']} " in (repo / "CHANGELOG.md").read_text(), "CHANGELOG has no entry for this version")
@@ -33,13 +42,13 @@ skills = {p.parent.name for p in plugin.glob("skills/*/SKILL.md")}
 agents = {p.stem for p in plugin.glob("agents/*.md")}
 tools = {p.name for p in plugin.glob("bin/*")}
 flows = {p.stem for p in plugin.glob("workflows/*.js")}
-check(len(skills) == 11 and len(agents) == 5 and len(tools) == 10, f"unexpected parts: {len(skills)} {len(agents)} {len(tools)}")
+check(len(skills) == 11 and len(agents) == 5 and len(tools) == 11, f"unexpected parts: {len(skills)} {len(agents)} {len(tools)}")
 for p in plugin.glob("skills/*/SKILL.md"):
     f = front(p)
     check(f.get("name") == p.parent.name, f"name differs from the folder: {p}")
     check(0 < len(f.get("description", "")) <= 1024, f"description length: {p}")
     check(len(p.read_text().splitlines()) < 200, f"200 lines or more: {p}")
-roles = dict(re.findall(r'\[(\w+)\s*=> "(\w+)",', (plugin / "bin/mal-roles").read_text()))
+roles = dict(re.findall(r'^    \[(\w+)\s*=> "(\w+)",', (plugin / "bin/mal-roles").read_text(), re.M))
 for p in plugin.glob("agents/*.md"):
     f = front(p)
     check(f.get("name") == p.stem, f"name differs from the file: {p}")

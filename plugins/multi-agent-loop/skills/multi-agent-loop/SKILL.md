@@ -15,7 +15,9 @@ Each extra agent costs tokens and loses context in the handover. Use the loop wh
 | Session | `${CLAUDE_SESSION_ID}` |
 | Lessons | `${CLAUDE_PLUGIN_DATA}/LEARNINGS.md` |
 
-Bash commands do not get these variables. Where a command below says `<store>` or `<session>`, write out the value from this table, in quotes. The `mal-*` tools are on the Bash PATH. If one says `state folder not writable`, run it again outside the sandbox: the store is in a folder that the sandbox protects.
+Bash commands do not get these variables. Where a command below says `<store>` or `<session>`, write out the value from this table, in quotes. In Claude Code, the `mal-*` tools are on the Bash PATH. If one says `state folder not writable`, run it again outside the sandbox: the store is in a folder that the sandbox protects.
+
+In Codex, read [references/codex.md](references/codex.md) first. It says where the store, the session and the tools are, and what works differently.
 
 ## The loop
 
@@ -80,7 +82,7 @@ These hooks act only while a run is open in this session:
 | TaskCompleted | The check recorded for that task exits 0 | 3 blocks for each task |
 | SubagentStop | A builder or reviewer report ends with `exit=<n>` or `blocked: <reason>` | 2 blocks for each agent |
 
-The TaskCompleted gate needs Claude Code's task tools. Claude 5 models do not have them by default in a local session. If you have no TaskCreate tool, the gate never runs, so rerun each task's check yourself, as in step 6.
+The TaskCompleted gate needs Claude Code's task tools, and Codex has no such event. Claude 5 models do not have them by default in a local session. If you have no TaskCreate tool, the gate never runs, so rerun each task's check yourself, as in step 6.
 
 When a gate stops blocking, the problem is still there: tell the human. The secret guard works in every session. When it blocks a command, use the safe form that it names; do not rewrite the command to get around it.
 
@@ -88,6 +90,7 @@ When a gate stops blocking, the problem is still there: tell the human. The secr
 
 - [references/brief.md](references/brief.md): the worker brief, and how to isolate workers
 - [references/models.md](references/models.md): models, effort, prices and settings
+- [references/codex.md](references/codex.md): the loop in Codex
 - [references/secrets.md](references/secrets.md): secrets in a run
 - [references/unattended.md](references/unattended.md): a run that works for hours without a human
 - [references/example.md](references/example.md): one run from start to end

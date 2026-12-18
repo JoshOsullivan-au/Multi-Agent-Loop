@@ -5,6 +5,8 @@ description: Runs many independent prompts through the Claude Message Batches AP
 
 # Batch
 
+In Codex, read [the Codex notes](../multi-agent-loop/references/codex.md) first.
+
 A batch takes up to 100,000 requests or 256 MB, costs half the normal price, and usually ends within an hour. After 24 hours the requests that did not run expire. It uses the Claude API and is billed there, apart from a Claude subscription.
 
 | Use a batch | Use agents |

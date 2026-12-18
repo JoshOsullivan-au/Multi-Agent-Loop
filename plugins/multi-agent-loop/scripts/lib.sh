@@ -15,11 +15,18 @@ mal_cleanup() {
 }
 trap mal_cleanup EXIT
 
-# mal_store [ARG]: sets STORE, or returns 1 when no path is known.
+# mal_store [ARG]: sets STORE, or returns 1 when no path is known. Codex leaves the plugin's
+# variables in a skill as they are, so a name with ${ in it is not a path.
 mal_store() {
   STORE=${MAL_HOME:-${CLAUDE_PLUGIN_DATA:-${1:-}}}
   STORE=${STORE%/}
-  [ -n "$STORE" ]
+  case "$STORE" in
+    '' | *'${'*)
+      [ -z "${CODEX_THREAD_ID:-}" ] ||
+        echo "Use the store from the 'multi-agent-loop values' lines at the start of the session." >&2
+      return 1
+      ;;
+  esac
 }
 
 # mal_session_ok ID: true for an id that is safe as one folder name.

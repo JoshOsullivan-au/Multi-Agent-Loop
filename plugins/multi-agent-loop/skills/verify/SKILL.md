@@ -6,7 +6,7 @@ argument-hint: "[name]"
 
 # Write a done check and prove it
 
-Store: `${CLAUDE_PLUGIN_DATA}`. Session: `${CLAUDE_SESSION_ID}`. Bash commands do not get these variables, so write out the values as shown here. If a tool says `state folder not writable`, run it again outside the sandbox.
+Store: `${CLAUDE_PLUGIN_DATA}`. Session: `${CLAUDE_SESSION_ID}`. Bash commands do not get these variables, so write out the values as shown here. In Codex the two names above are not filled in: take the store, the session and the tool folder from the `multi-agent-loop values` lines at the start of the session. If a tool says `state folder not writable`, run it again outside the sandbox.
 
 Name from the user: $ARGUMENTS
 

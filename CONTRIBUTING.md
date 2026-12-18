@@ -6,7 +6,7 @@
 tests/run.sh
 ```
 
-It runs every `tests/t-*.sh` at the same time and ends in under a minute. `tests/run.sh guard gates` runs only those two. You need bash, perl, python3, node and [uv](https://docs.astral.sh/uv/). Without node or uv, those tests are shown as SKIP; in CI a SKIP is a failure.
+It runs every `tests/t-*.sh` at the same time and ends in under a minute. `tests/run.sh guard gates` runs only those two. You need bash, perl, python3, node, [uv](https://docs.astral.sh/uv/), Claude Code and Codex. Both CLIs run against a local stub model, so they need no account. A test whose tool is missing is shown as SKIP; in CI a SKIP is a failure.
 
 ```bash
 claude plugin validate .
@@ -32,4 +32,6 @@ claude plugin eval plugins/multi-agent-loop --runs 1 --ablation none --max-cost-
 - Keep the plugin neutral. No names, private paths, accounts or company details in code, examples or lessons.
 - Keep `SKILL.md` files under 200 lines. Put detail in `references/`.
 - Model facts and prices carry the date they were read. Change `references/models.md` and `scripts/mal_batch.py` together.
-- Change `version` in `plugin.json` and add to `CHANGELOG.md` for each release. Users get an update only when the version changes.
+- Keep the skills usable in both Claude Code and Codex. Put what differs in `references/codex.md`.
+- Do not add a `plugin.json` at the plugin root: Codex 0.164.0 then drops the hooks.
+- Change `version` in `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`, and add to `CHANGELOG.md` for each release. Users get an update only when the version changes.

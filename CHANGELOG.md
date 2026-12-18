@@ -2,6 +2,22 @@
 
 Dates are YYYY-MM-DD. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.3.0 - 2026-12-19
+
+### Added
+
+- Codex support. The same repository now installs in Codex with `codex plugin marketplace add`, through `.agents/plugins/marketplace.json` and `.codex-plugin/plugin.json`.
+- `mal-codex-agents`: writes the five agents as Codex agent files, with the model and effort from `roles.conf`. It replaces only files that it wrote itself.
+- OpenAI models for each role when the plugin runs in Codex. `roles.conf` takes OpenAI model IDs there.
+- In Codex, the session start hook gives the model the store, the session and the tool folder, because Codex does not fill them in when a skill loads.
+- `references/codex.md`: what works differently in Codex.
+
+### Known limits
+
+- Codex has no TaskCompleted event, so the task gate does not run there.
+- The plugin has no root `plugin.json`, the newer manifest location. Codex 0.164.0 does not load the hooks of a plugin that has one.
+- The Codex tests use the real Codex CLI with a stub model. No eval has run with an OpenAI model yet.
+
 ## 1.2.0 - 2026-12-19
 
 ### Added

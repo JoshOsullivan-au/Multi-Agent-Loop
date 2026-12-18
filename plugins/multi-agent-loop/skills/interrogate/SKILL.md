@@ -5,6 +5,8 @@ description: Has several fresh agents try to break a change and keeps only the f
 
 # Interrogate
 
+In Codex, read [the Codex notes](../multi-agent-loop/references/codex.md) first.
+
 1. **Set the target:** the diff or commit, and the intent in one paragraph. A finding is a gap between the two, so a vague intent gives vague findings.
 2. **Choose the angles.** One agent for each: correctness; what worked before and may not now; checks that pass when the code is wrong; and one for the domain, such as security or data loss.
 3. **Start a `multi-agent-loop:reviewer` for each angle**, with fresh context. Give it the target, the intent and its angle. Do not give it your opinion or another reviewer's findings.
@@ -16,4 +18,4 @@ description: Has several fresh agents try to break a change and keeps only the f
 
 Report confirmed, dropped and fixed counts, the angles covered, and anything not tried. No findings is a good result when the report says what was tried.
 
-The plugin also has this as a workflow, `/multi-agent-loop:review-panel`, for when the user asks for a workflow run. It takes `{"target": "...", "intent": "..."}` and returns `confirmed`, `unverified` and `refuted`.
+In Claude Code, the plugin also has this as a workflow, `/multi-agent-loop:review-panel`, for when the user asks for a workflow run. It takes `{"target": "...", "intent": "..."}` and returns `confirmed`, `unverified` and `refuted`.

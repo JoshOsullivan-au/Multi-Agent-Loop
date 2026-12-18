@@ -18,7 +18,7 @@ ok() { PASSES=$((PASSES + 1)); }
 bad() {
   FAILS=$((FAILS + 1))
   printf 'FAIL %s\n' "$1"
-  [ -z "${2:-}" ] || printf '%s\n' "$2" | head -n 8 | sed 's/^/     /'
+  [ -z "${2:-}" ] || printf '%s\n' "$2" | head -n 8 | cut -c1-600 | sed 's/^/     /'
 }
 
 # run CMD...: sets RC, OUT (stdout) and ERR (stderr).

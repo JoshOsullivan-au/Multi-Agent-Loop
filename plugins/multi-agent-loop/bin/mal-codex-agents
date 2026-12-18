@@ -1,0 +1,56 @@
+#!/bin/bash
+# mal-codex-agents: write the agents of this plugin as Codex agent files.
+#
+#   mal-codex-agents <store> [folder]
+#
+# A Codex plugin cannot bring its own agents, so this makes them from agents/*.md, with the model
+# and effort that mal-roles prints. The folder is ~/.codex/agents (CODEX_HOME counts) unless you
+# name another one, such as .codex/agents in a project. Run it again after a change to roles.conf
+# or an update of the plugin. It replaces only files that it wrote itself.
+here=$(cd "$(dirname "$0")/.." && pwd) || exit 1
+[ $# -ge 1 ] && [ $# -le 2 ] || { sed -n '4s/^# *//p' "$0" >&2; exit 64; }
+dir=${2:-${CODEX_HOME:-$HOME/.codex}/agents}
+roles=$(MAL_FOR_CODEX=1 "$here/bin/mal-roles" "$1") || exit 1
+mkdir -p "$dir" 2>/dev/null && [ -w "$dir" ] || {
+  echo "mal-codex-agents: cannot write in $dir: run this command outside the sandbox" >&2
+  exit 1
+}
+ROLES=$roles perl -MJSON::PP -e '
+  use strict; use warnings;
+  my ($src, $dir) = @ARGV;
+  my $mark = "# Written by mal-codex-agents of the multi-agent-loop plugin. Changes here are lost.\n";
+  my $json = JSON::PP->new->allow_nonref;
+  # A JSON string is also a TOML basic string, apart from a raw DEL.
+  my $str = sub { my $s = $json->encode($_[0]); $s =~ s/\x7f/\\u007f/g; $s };
+  my %role = map { my @f = split; $f[0] => [@f[1, 2]] } split /\n/, $ENV{ROLES};
+  my %out;
+  for my $path (glob qq("$src/*.md")) {
+    open my $in, "<:encoding(UTF-8)", $path or die "mal-codex-agents: $path: $!\n";
+    my ($head, $body) = do { local $/; <$in> } =~ /\A---\n(.*?)\n---\n\s*(.*?)\s*\z/s
+      or die "mal-codex-agents: no frontmatter in $path\n";
+    my %f = $head =~ /^(\w+):[ ]*(.*)$/mg;
+    my ($model, $effort) = @{ $role{ $f{name} } // die "mal-codex-agents: no role $f{name}\n" };
+    my $tools = $f{tools} // "";
+    $body .= "\n\nDo not start other agents." unless $tools =~ /\bAgent\b/;
+    $body .= "\n\nDo not change any file." if $tools && $tools !~ /\b(?:Bash|Edit|Write)\b/;
+    my $text = $mark;
+    $text .= "name = " . $str->("multi-agent-loop:$f{name}") . "\n";
+    $text .= "description = " . $str->($f{description}) . "\n";
+    $text .= "model = " . $str->($model) . "\n" if $model ne "inherit";
+    $text .= "model_reasoning_effort = " . $str->($effort) . "\n";
+    $text .= "developer_instructions = " . $str->($body) . "\n";
+    $out{"$dir/multi-agent-loop-$f{name}.toml"} = $text;
+  }
+  %out or die "mal-codex-agents: no agents in $src\n";
+  for my $path (sort keys %out) {    # look at every file before the first write
+    open my $old, "<", $path or next;
+    (<$old> // "") eq $mark or die "mal-codex-agents: $path is not from this plugin. Move it, then run this again.\n";
+  }
+  for my $path (sort keys %out) {
+    open my $fh, ">:encoding(UTF-8)", "$path.tmp$$" or die "mal-codex-agents: $path: $!\n";
+    print $fh $out{$path};
+    close $fh and rename "$path.tmp$$", $path or die "mal-codex-agents: $path: $!\n";
+    print "$path\n";
+  }
+' "$here/agents" "$dir" || exit 1
+echo "Start a new Codex session to use them."

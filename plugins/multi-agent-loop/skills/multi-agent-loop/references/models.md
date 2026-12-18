@@ -11,6 +11,19 @@ Read on 2026-12-18. Check the [models overview](https://platform.claude.com/docs
 
 Haiku 5.5 costs 0.50 / 2.50 when the prompt is over 100K tokens. All four have a 1M token context window and up to 128K output tokens.
 
+## In Codex
+
+| Role | Default | Use in the OpenAI docs |
+|---|---|---|
+| orchestrator, judge | `gpt-6.3-astra`, medium | the hardest work from start to end |
+| builder | `gpt-6.2-sol`, high | everyday coding |
+| reviewer | `gpt-6.2-sol`, medium | everyday coding |
+| lookup | `gpt-6-luna`, high | focused tasks in high volume |
+
+The models that you can use depend on your plan and your Codex version. `/model` lists them. For a model that is not there, choose another one with `multi-agent-loop:setup`. Check the [Codex models page](https://learn.chatgpt.com/docs/models) before you rely on this table.
+
+The rest of this page is about Claude Code.
+
 ## Change the defaults
 
 `multi-agent-loop:setup` writes `roles.conf` in the store. `mal-roles <store>` prints the result. Pass the model and the effort on each Agent call; that wins over the agent's own file.

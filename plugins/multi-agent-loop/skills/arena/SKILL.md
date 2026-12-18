@@ -5,6 +5,8 @@ description: Gives the same task to several agents, judges the results against a
 
 # Arena
 
+In Codex, read [the Codex notes](../multi-agent-loop/references/codex.md) first.
+
 An arena costs several times as much as one attempt. Use it when a wrong choice is expensive to change later.
 
 1. **Write the task once.** Every candidate gets the same brief: goal, limits, done check and output path. Do not tell them that others are trying.

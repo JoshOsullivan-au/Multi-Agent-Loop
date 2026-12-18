@@ -5,7 +5,7 @@ description: Closes a multi-agent-loop run after its done check passes and its l
 
 # End a run
 
-Store: `${CLAUDE_PLUGIN_DATA}`. Session: `${CLAUDE_SESSION_ID}`. Bash commands do not get these variables, so write out the values as shown here. If a tool says `state folder not writable`, run it again outside the sandbox.
+Store: `${CLAUDE_PLUGIN_DATA}`. Session: `${CLAUDE_SESSION_ID}`. Bash commands do not get these variables, so write out the values as shown here. In Codex the two names above are not filled in: take the store, the session and the tool folder from the `multi-agent-loop values` lines at the start of the session. If a tool says `state folder not writable`, run it again outside the sandbox.
 
 1. Run the done check yourself one last time with `mal-rerun -- <check>`.
 2. Audit the log, if the run kept one: `mal-log audit "${CLAUDE_PLUGIN_DATA}" "${CLAUDE_SESSION_ID}"`. Close or explain each row that it prints.

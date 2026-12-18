@@ -1,0 +1,35 @@
+{
+  "name": "multi-agent-loop",
+  "version": "1.3.0",
+  "description": "For multi-step jobs. One agent plans, others build, the planner reruns the tests, and an agent that had no part in the work reviews the result. Each run leaves notes for the next one.",
+  "author": {
+    "name": "JoshOsullivan-au",
+    "url": "https://github.com/JoshOsullivan-au"
+  },
+  "homepage": "https://github.com/JoshOsullivan-au/multi-agent-loop",
+  "repository": "https://github.com/JoshOsullivan-au/multi-agent-loop",
+  "license": "MIT",
+  "keywords": [
+    "multi-agent",
+    "orchestration",
+    "subagents",
+    "verification",
+    "hooks",
+    "batch",
+    "workflow"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "onboardingSkill": "./skills/setup/SKILL.md",
+  "interface": {
+    "displayName": "Multi-Agent Loop",
+    "shortDescription": "Plan, build, check and review multi-step work with several agents",
+    "longDescription": "For multi-step jobs. One agent plans, others build, the planner reruns the tests, and an agent that had no part in the work reviews the result. Each run leaves notes for the next one.",
+    "developerName": "JoshOsullivan-au",
+    "category": "Productivity",
+    "websiteURL": "https://github.com/JoshOsullivan-au/multi-agent-loop",
+    "defaultPrompt": [
+      "Use the multi-agent loop to plan and build this change in stages"
+    ]
+  }
+}

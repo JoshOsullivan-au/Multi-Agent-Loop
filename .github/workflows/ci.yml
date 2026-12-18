@@ -21,8 +21,8 @@ jobs:
         with:
           node-version: 24
       - uses: astral-sh/setup-uv@v10.4.2
-      - name: Claude Code, for the test that loads the plugin in the real CLI
-        run: npm install --global @anthropic-ai/claude-code
+      - name: Claude Code and Codex, for the tests that load the plugin in the real CLIs
+        run: npm install --global @anthropic-ai/claude-code @openai/codex
       - name: Tests
         run: tests/run.sh
   lint:

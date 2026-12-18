@@ -5,6 +5,8 @@ description: Splits a wide job over many agents with a fixed rule for choosing o
 
 # Swarm
 
+In Codex, read [the Codex notes](../multi-agent-loop/references/codex.md) first.
+
 Decide these before you start any agent, and write them down with `mal-log`:
 
 - **Done:** what the joined result must show.

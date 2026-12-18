@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Set the models for each role
 
-Store: `${CLAUDE_PLUGIN_DATA}`. Session: `${CLAUDE_SESSION_ID}`. Bash commands do not get these variables, so write out the values as shown here. If a tool says `state folder not writable`, run it again outside the sandbox.
+Store: `${CLAUDE_PLUGIN_DATA}`. Session: `${CLAUDE_SESSION_ID}`. Bash commands do not get these variables, so write out the values as shown here. In Codex the two names above are not filled in: take the store, the session and the tool folder from the `multi-agent-loop values` lines at the start of the session. If a tool says `state folder not writable`, run it again outside the sandbox.
 
 Request: $ARGUMENTS
 
@@ -23,7 +23,9 @@ Request: $ARGUMENTS
    builder = opus xhigh
    reviewer = sonnet high
    ```
-   Roles: orchestrator, builder, judge, reviewer, lookup, batch. Models: fable, opus, sonnet, haiku, inherit (leave the model out of the Agent call). Effort: low, medium, high, xhigh, max. A line for a role wins over the budget.
+   In Claude Code, the roles are orchestrator, builder, judge, reviewer, lookup, batch. The models are fable, opus, sonnet, haiku and inherit (leave the model out of the Agent call). In Codex there is no batch role, and a model is an OpenAI model ID such as `gpt-6.2-sol`, or inherit. Effort: low, medium, high, xhigh, max. A line for a role wins over the budget.
 4. Run `mal-roles` again and show the result. It names the line when one is wrong.
+5. In Codex only, write the agent files: `mal-codex-agents "${CLAUDE_PLUGIN_DATA}"`
+   Do this at the first setup, after each change of a role and after an update of the plugin. It writes five files to the user's Codex agents folder, so tell the user before you run it. They work from the next session.
 
-The secret guard and the time limit of the done check are plugin options. The user changes them in `/plugin`, under this plugin.
+The secret guard and the time limit of the done check are plugin options. The user changes them in `/plugin`, under this plugin. In Codex, `/hooks` turns the guard off, and the variable `MAL_CHECK_LIMIT` sets the time limit in seconds.

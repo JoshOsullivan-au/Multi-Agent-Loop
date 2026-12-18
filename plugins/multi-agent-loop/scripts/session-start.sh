@@ -1,6 +1,6 @@
 #!/bin/bash
 # SessionStart hook. Copies the seed lessons file when there is none (never overwrites), then
-# prints, for Claude to read, an open run of this session or a paused run of this folder.
+# prints, for the model to read, an open run of this session or a paused run of this folder.
 . "$(dirname "$0")/lib.sh" || exit 0
 # shellcheck disable=SC2034  # read by mal_field
 HOOK_JSON=$(cat 2>/dev/null)
@@ -20,6 +20,15 @@ fi
 
 SID=$(mal_field session_id)
 cwd=$(mal_field cwd)
+# Claude Code fills in the plugin paths when a skill loads. Codex does not, so give them here.
+# Codex is the one that sets PLUGIN_ROOT next to CLAUDE_PLUGIN_ROOT.
+if [ -n "${PLUGIN_ROOT:-}" ] && [ "$PLUGIN_ROOT" = "${CLAUDE_PLUGIN_ROOT:-}" ]; then
+  echo "multi-agent-loop values for its skills. Store: $STORE"
+  echo "Session: $SID"
+  printf 'Tools: %s (start a command that uses them with: export PATH=%q:"$PATH")\n' "$PLUGIN_ROOT/bin" "$PLUGIN_ROOT/bin"
+  [ -f "${CODEX_HOME:-$HOME/.codex}/agents/multi-agent-loop-builder.toml" ] || [ -f "$cwd/.codex/agents/multi-agent-loop-builder.toml" ] ||
+    echo "Its agents are not installed yet. Follow the multi-agent-loop:setup skill before a run."
+fi
 if mal_session_ok "$SID" && [ -f "$STORE/state/$SID/run-marker" ]; then
   note=$(sed -n 1p "$STORE/state/$SID/paused" 2>/dev/null)
   echo "This session has an active multi-agent-loop run. Load the multi-agent-loop skill before you go on."
