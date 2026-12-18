@@ -6,7 +6,7 @@
     {
       "name": "multi-agent-loop",
       "source": "./plugins/multi-agent-loop",
-      "description": "Multi-step, multi-agent work for Claude Code: run several agents on one goal and prove the result.",
+      "description": "For big, multi-step jobs: several agents share the work, and their tests are run again before you hear it's finished.",
       "category": "development"
     }
   ]

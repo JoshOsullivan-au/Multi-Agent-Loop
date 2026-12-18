@@ -216,7 +216,7 @@ We measured the loop on 2026-12-18 with Sonnet 5.5. Each test starts Claude Code
 
 ### The same job, with and without the loop
 
-The job is to fix two faults in two modules, with a separate agent for each, and to prove the result.
+The job is to fix two faults in two modules, with a separate agent for each, and to show that both fixes work.
 
 | | Without the loop | With the loop |
 |---|---|---|
