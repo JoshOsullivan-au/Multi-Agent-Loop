@@ -1,0 +1,88 @@
+#!/bin/bash
+# mal-lessons-extract: print the Lesson: lines of a thread report with their evidence.
+#
+#   mal-lessons-extract <report-file>
+#
+# Evidence is the text after "Evidence:" on the Lesson: line, or on the next lines that
+# start with "Evidence:". Output per lesson:
+#   Lesson: <text> | Evidence: <evidence>
+#   REJECT Lesson: <text> (no evidence)
+#   REJECT Lesson at line N: secret pattern, text withheld
+# Exit 1 when any lesson is a REJECT, else 0. When mal-secret-scan exits with a code other
+# than 0 or 1: "secret scan failed" on stderr, no lesson text, exit 2. Writes nothing.
+
+if [ $# -ne 1 ] || [ -z "$1" ]; then
+  printf 'usage: mal-lessons-extract <report-file>\n' >&2
+  exit 64
+fi
+REPORT=$1
+if [ ! -f "$REPORT" ] || [ ! -r "$REPORT" ]; then
+  printf 'mal-lessons-extract: cannot read %s\n' "$REPORT" >&2
+  exit 2
+fi
+SCAN="$(cd "$(dirname "$0")" && pwd)/mal-secret-scan"
+if [ ! -f "$SCAN" ]; then
+  printf 'mal-lessons-extract: mal-secret-scan not found next to this script\n' >&2
+  exit 2
+fi
+
+# The scan's own exit code decides first: 0 clean, 1 match, anything else is a failed scan,
+# and then no lesson text is printed. The scan prints "<file>:<line>: possible ...".
+SCAN_OUT=$(/bin/bash "$SCAN" "$REPORT" 2>/dev/null)
+SRC=$?
+if [ "$SRC" -ne 0 ] && [ "$SRC" -ne 1 ]; then
+  printf 'mal-lessons-extract: secret scan failed (exit %s); no lesson printed\n' "$SRC" >&2
+  exit 2
+fi
+SECRET_LINES=""
+if [ "$SRC" -eq 1 ]; then
+  SECRET_LINES=$(printf '%s\n' "$SCAN_OUT" | sed -n 's/.*:\([0-9][0-9]*\): possible secret (.*)$/\1/p' | tr '\n' ',')
+  if [ -z "$SECRET_LINES" ]; then
+    printf 'mal-lessons-extract: secret scan failed (match with no line number); no lesson printed\n' >&2
+    exit 2
+  fi
+fi
+
+perl -e '
+use strict;
+use warnings;
+my ($path, $secret) = @ARGV;
+my %bad = map { $_ => 1 } grep { length } split /,/, ($secret // "");
+open(my $fh, "<", $path) or exit 2;
+my @lines = <$fh>;
+close $fh;
+s/\r?\n$// for @lines;
+my ($rejects, $found) = (0, 0);
+for (my $i = 0; $i < @lines; $i++) {
+  next unless $lines[$i] =~ /^\s*(?:[-*>]\s*)*(?:\*\*)?Lesson(?:\*\*)?:(?:\*\*)?\s*(.*)$/;
+  my $text = $1;
+  $found++;
+  my $ln = $i + 1;
+  my @used = ($ln);
+  my $ev = "";
+  if ($text =~ /^(.*?)[\s(;,.|-]*\bevidence\b\s*[:=]\s*(.*)$/i) {
+    ($text, $ev) = ($1, $2);
+    $ev =~ s/\)\s*$// if $text =~ /\($/ || $lines[$i] =~ /\(\s*evidence/i;
+  }
+  my $j = $i + 1;
+  while ($ev eq "" && $j < @lines && $lines[$j] =~ /^\s*(?:[-*>]\s*)*(?:\*\*)?Evidence(?:\*\*)?:(?:\*\*)?\s*(.*)$/i) {
+    $ev = $1;
+    push @used, $j + 1;
+    $j++;
+  }
+  $text =~ s/\s+$//;
+  $ev =~ s/^\s+|\s+$//g;
+  if (grep { $bad{$_} } @used) {
+    print "REJECT Lesson at line $ln: secret pattern, text withheld\n";
+    $rejects++;
+  } elsif ($ev eq "") {
+    print "REJECT Lesson: $text (no evidence)\n";
+    $rejects++;
+  } else {
+    print "Lesson: $text | Evidence: $ev\n";
+  }
+}
+print "no Lesson: lines in $path\n" unless $found;
+exit($rejects ? 1 : 0);
+' "$REPORT" "$SECRET_LINES"
+exit $?

@@ -1,0 +1,26 @@
+{
+  "description": "Gates for an open multi-agent-loop run, and a secret guard for every session.",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh\"", "timeout": 20 }] }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "perl \"${CLAUDE_PLUGIN_ROOT}/scripts/secret-guard.pl\"", "timeout": 20 }]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "^multi-agent-loop:(builder|reviewer)$",
+        "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/report-gate.sh\"", "timeout": 20 }]
+      }
+    ],
+    "TaskCompleted": [
+      { "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/task-check.sh\"", "timeout": 600 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/stop-gate.sh\"", "timeout": 600 }] }
+    ]
+  }
+}

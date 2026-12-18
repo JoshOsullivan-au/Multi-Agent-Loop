@@ -1,0 +1,67 @@
+#!/bin/bash
+# mal-log: the decision log of a run, one tab-separated row for each decision or result.
+#
+#   mal-log add   <store> <session> <phase> <decision> <why> <evidence> <result>
+#   mal-log show  <store> <session>
+#   mal-log audit <store> <session>
+#
+# Rows are only added. A later row with the same phase and decision replaces the earlier one for
+# the audit. Use the result "open" for work in flight. Tabs and newlines in a cell become spaces,
+# and a cell that a spreadsheet would run as a formula gets a leading quote.
+# audit prints each latest row that is still open or has no evidence, and exits 1 when there is
+# one or when there is no log. Usage errors exit 64.
+. "$(dirname "$0")/../scripts/lib.sh" || exit 1
+
+usage() {
+  sed -n '4,6s/^# *//p' "$0" >&2
+  exit 64
+}
+[ $# -ge 3 ] || usage
+ACTION=$1
+mal_store "$2" || { echo "mal-log: no store path" >&2; exit 1; }
+mal_session_ok "$3" || usage
+DIR="$STORE/state/$3"
+LOG="$DIR/decisions.tsv"
+shift 3
+
+case "$ACTION" in
+  add)
+    [ $# -eq 5 ] || usage
+    umask 077
+    mkdir -p "$DIR" 2>/dev/null && mal_lock "$DIR/.lock" || { echo "mal-log: $NOT_WRITABLE" >&2; exit 1; }
+    perl -MPOSIX -e '
+      my $log = shift;
+      my $new = !-s $log;
+      open my $fh, ">>", $log or exit 1;
+      print $fh join("\t", qw(ts phase decision why evidence result)), "\n" if $new;
+      for (@ARGV) { s/[\t\r\n]+/ /g; s/^\s+|\s+$//g; s/^(?=[=+\@]|-.)/\x27/ }
+      print $fh join("\t", strftime("%Y-%m-%dT%H:%M:%SZ", gmtime), @ARGV), "\n";
+      close $fh or exit 1;
+    ' "$LOG" "$@" || { echo "mal-log: $NOT_WRITABLE" >&2; exit 1; }
+    ;;
+  show | audit)
+    [ $# -eq 0 ] || usage
+    [ -s "$LOG" ] || { echo "mal-log: no decisions logged in this run" >&2; exit 1; }
+    if [ "$ACTION" = show ]; then
+      cat "$LOG"
+      exit 0
+    fi
+    perl -F'\t' -lane '
+      next if $. == 1;
+      my $k = "$F[1]\t$F[2]";
+      push @order, $k unless exists $row{$k};
+      $row{$k} = [@F];
+      END {
+        for (@order) {
+          my @r = @{ $row{$_} };
+          my $why = lc($r[5] // "") eq "open" ? "still open" : ($r[4] // "") =~ /^(?:-|none|)$/i ? "no evidence" : next;
+          print "$why: [$r[1]] $r[2]";
+          $bad = 1;
+        }
+        print "audit clean" unless $bad;
+        $? = $bad ? 1 : 0;
+      }
+    ' "$LOG"
+    ;;
+  *) usage ;;
+esac

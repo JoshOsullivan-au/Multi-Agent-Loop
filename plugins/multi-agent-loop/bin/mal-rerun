@@ -1,0 +1,53 @@
+#!/bin/bash
+# mal-rerun: run a done check, print its output and a final exit=N line, return N.
+#
+#   mal-rerun [--claim <N>] -- <cmd...>           with --claim: adds MATCH or MISMATCH
+#   mal-rerun --red <store> <session> -- <cmd...>  red run on unfixed code, logged in red.log
+#
+# With --red: exit 0 when the check fails (RED ok); exit 1 when it passes (RED MISSING) or did
+# not run, exit 126 or 127 (RED INVALID). Usage errors exit 64.
+. "$(dirname "$0")/../scripts/lib.sh" || exit 1
+
+usage() {
+  sed -n '4,5s/^# *//p' "$0" >&2
+  exit 64
+}
+CLAIM=
+DIR=
+case "${1:-}" in
+  --claim)
+    CLAIM=${2:-}
+    case "$CLAIM" in '' | *[!0-9]*) usage ;; esac
+    shift 2
+    ;;
+  --red)
+    [ $# -ge 3 ] && mal_session_ok "$3" || usage
+    mal_store "$2" || { echo "mal-rerun: no store path" >&2; exit 1; }
+    DIR="$STORE/state/$3"
+    umask 077
+    # Test the log before the check runs, so a red run is never lost.
+    mkdir -p "$DIR" 2>/dev/null && [ -w "$DIR" ] || { echo "mal-rerun: $NOT_WRITABLE" >&2; exit 1; }
+    shift 3
+    ;;
+esac
+[ "${1:-}" = -- ] && [ $# -ge 2 ] || usage
+shift
+
+# In a subshell, so a builtin such as exit returns its code here too.
+(trap - EXIT; "$@")
+M=$?
+printf 'exit=%s\n' "$M"
+
+if [ -n "$CLAIM" ]; then
+  if [ "$CLAIM" -eq "$M" ]; then word=MATCH; else word=MISMATCH; fi
+  printf '%s claim=%s actual=%s\n' "$word" "$CLAIM" "$M"
+fi
+[ -n "$DIR" ] || exit "$M"
+
+printf '%s exit=%s\n' "$(date +%s)" "$M" >>"$DIR/red.log" || exit 1
+case "$M" in
+  0) echo "RED MISSING: the check passed on unfixed code"; exit 1 ;;
+  126 | 127) echo "RED INVALID: the check did not run (exit=$M)"; exit 1 ;;
+esac
+echo "RED ok"
+exit 0

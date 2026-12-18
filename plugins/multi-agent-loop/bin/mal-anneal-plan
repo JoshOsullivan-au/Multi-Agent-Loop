@@ -1,0 +1,186 @@
+#!/bin/bash
+# mal-anneal-plan: print the promote, merge and retire plan for the lessons file.
+#
+#   mal-anneal-plan <store>
+#   mal-anneal-plan --backup <store>
+#
+# Trigger: an active entry with Seen of 2 or more, more than 15 active entries, or a duplicate ID
+# (any status). Each later copy of an ID gets a renumber line to the next free ID after the highest.
+# No trigger: prints "no anneal needed", exit 0. Trigger: prints the plan, exit 4.
+# Promote: active entries with Seen of 2 or more. Promotion targets are skill sections only;
+# an entry that points at a rules/ folder or a CLAUDE.md is listed as
+# "needs the approval of the human, not promoted". Merge: active entries with the same rule.
+# Retire: active entries with a Proof, Disproved or Retire field set. The plan never
+# proposes to take an entry out of the file. Without --backup this script writes nothing.
+# --backup copies LEARNINGS.md to <store>/state/backup/LEARNINGS-<epoch>.md and prints
+# the path. Store path: MAL_HOME, else CLAUDE_PLUGIN_DATA, else <store>.
+
+usage() {
+  printf 'usage: mal-anneal-plan [--backup] <store>\n' >&2
+  exit 64
+}
+
+BACKUP=0
+if [ "${1:-}" = "--backup" ]; then
+  BACKUP=1
+  shift
+fi
+[ $# -le 1 ] || usage
+STORE_ARG=${1:-}
+if [ -n "${MAL_HOME:-}" ]; then STORE=$MAL_HOME
+elif [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then STORE=$CLAUDE_PLUGIN_DATA
+elif [ -n "$STORE_ARG" ]; then STORE=$STORE_ARG
+else printf 'no store path\n' >&2; exit 1
+fi
+STORE=${STORE%/}
+LESSONS="$STORE/LEARNINGS.md"
+if [ ! -r "$LESSONS" ]; then
+  printf 'mal-anneal-plan: no lessons file at %s\n' "$LESSONS" >&2
+  exit 1
+fi
+
+if [ "$BACKUP" -eq 1 ]; then
+  umask 077
+  DIR="$STORE/state/backup"
+  if ! mkdir -p "$DIR" 2>/dev/null || ! [ -w "$DIR" ]; then
+    printf 'state folder not writable: run this command outside the sandbox\n' >&2
+    exit 1
+  fi
+  EPOCH=$(date +%s)
+  DEST="$DIR/LEARNINGS-$EPOCH.md"
+  n=2
+  while [ -e "$DEST" ]; do
+    DEST="$DIR/LEARNINGS-$EPOCH-$n.md"
+    n=$((n + 1))
+  done
+  if ! cp "$LESSONS" "$DEST" 2>/dev/null; then
+    printf 'state folder not writable: run this command outside the sandbox\n' >&2
+    exit 1
+  fi
+  chmod 600 "$DEST" 2>/dev/null
+  printf '%s\n' "$DEST"
+  exit 0
+fi
+
+perl -e '
+use strict;
+use warnings;
+my $path = shift;
+open(my $fh, "<", $path) or exit 1;
+my (@entries, $cur, $last);
+my $fence = 0;
+while (my $l = <$fh>) {
+  $l =~ s/\r?\n$//;
+  if ($l =~ /^\s*```/) { $fence = !$fence; next; }
+  next if $fence;
+  if ($l =~ /^###\s+L-(\d+)\b\s*(.*)$/) {
+    $cur = { id => $1 + 0, title => $2, line => $., f => {}, text => "" };
+    push @entries, $cur;
+    $last = undef;
+    next;
+  }
+  if ($l =~ /^#{1,3}\s/) { $cur = undef; next; }
+  next unless $cur;
+  $cur->{text} .= "$l\n";
+  if ($l =~ /^\s*-\s*([A-Za-z][A-Za-z ]*?)\s*:\s*(.*)$/) {
+    $cur->{f}{lc $1} = $2;
+    $last = lc $1;
+  } elsif ($l =~ /^\s+\S/ && defined $last) {
+    (my $t = $l) =~ s/^\s+//;
+    $cur->{f}{$last} .= " $t";
+  } elsif ($l =~ /^\s*$/) {
+    $last = undef;
+  }
+}
+close $fh;
+
+sub trim { my $v = shift // ""; $v =~ s/^\s+|\s+$//g; return $v; }
+sub id { return sprintf("L-%03d", shift->{id}); }
+sub norm_rule { my $r = lc(shift // ""); $r =~ s/[^a-z0-9]+/ /g; return trim($r); }
+sub seen_count { my $s = shift->{f}{seen} // ""; return ($s =~ /^\s*(\d+)/) ? $1 : 0; }
+sub status { my $s = lc trim(shift->{f}{status}); return ($s =~ /^(\w+)/) ? $1 : "unknown"; }
+
+my %count = (active => 0, promoted => 0, retired => 0);
+my @active;
+for my $e (@entries) {
+  my $s = status($e);
+  $count{$s}++;
+  push @active, $e if $s eq "active";
+}
+my $other = @entries - $count{active} - $count{promoted} - $count{retired};
+printf "entries: %d (%d active, %d promoted, %d retired%s)\n", scalar @entries,
+  $count{active}, $count{promoted}, $count{retired}, $other ? ", $other other" : "";
+
+my @seen2 = grep { seen_count($_) >= 2 } @active;
+my @why;
+push @why, scalar(@seen2) . " active with Seen 2 or more" if @seen2;
+push @why, "$count{active} active entries, more than 15" if $count{active} > 15;
+# Duplicate IDs (any status): every later occurrence of an ID is renumbered after the highest ID.
+my (%seen_id, @dups);
+my $max_id = 0;
+for my $e (@entries) {
+  $max_id = $e->{id} if $e->{id} > $max_id;
+  push @dups, $e if $seen_id{$e->{id}}++;
+}
+push @why, scalar(@dups) . " duplicate IDs" if @dups;
+if (!@why) {
+  print "no anneal needed\n";
+  exit 0;
+}
+print "anneal needed: " . join("; ", @why) . "\n";
+print "plan only: back up with mal-anneal-plan --backup, then apply each line with the Edit tool\n";
+
+my $lines = 0;
+my $next_id = $max_id;
+for my $e (@dups) {
+  $next_id++;
+  printf "renumber %s at line %d -> L-%03d: %s\n", id($e), $e->{line}, $next_id, $e->{title};
+  $lines++;
+}
+for my $e (@seen2) {
+  my ($target, $explicit) = ("", 0);
+  for my $k ("target", "promote to", "promote", "promotion target", "promotion", "destination") {
+    if (defined $e->{f}{$k} && trim($e->{f}{$k}) ne "") { $target = trim($e->{f}{$k}); $explicit = 1; last; }
+  }
+  my $hay = $explicit ? $target : $e->{text};
+  my $rule = trim($e->{f}{rule});
+  my $bad = "";
+  if ($hay =~ m{(?:^|[\s(`"\x27/~])((?:[\w.~-]+/)*rules/[\w.\-/]*)}) { $bad = $1; }
+  elsif ($hay =~ m{((?:[\w.~-]+/)*CLAUDE\.md)}i) { $bad = $1; }
+  if ($bad ne "") {
+    printf "refuse %s -> %s: needs the approval of the human, not promoted\n", id($e), $bad;
+  } else {
+    printf "promote %s -> %s: %s\n", id($e), ($explicit ? $target : "a SKILL.md section"), $rule;
+  }
+  $lines++;
+}
+
+my %groups;
+my @order;
+for my $e (@active) {
+  my $r = norm_rule($e->{f}{rule});
+  next if $r eq "";
+  push @order, $r unless $groups{$r};
+  push @{$groups{$r}}, $e;
+}
+for my $r (@order) {
+  my @g = sort { $a->{id} <=> $b->{id} } @{$groups{$r}};
+  next unless @g > 1;
+  my $sum = 0;
+  $sum += seen_count($_) for @g;
+  printf "merge %s into %s: Seen %d (same rule)\n", join(", ", map { id($_) } @g), id($g[0]), $sum;
+  $lines++;
+}
+
+for my $e (@active) {
+  for my $k ("proof", "disproved", "retire") {
+    my $v = trim($e->{f}{$k});
+    next if $v eq "";
+    printf "retire %s: set Status to retired (%s)\n", id($e), $v;
+    $lines++;
+    last;
+  }
+}
+print "no promote, merge or retire item; the trigger is the active count only\n" unless $lines;
+exit 4;
+' "$LESSONS"

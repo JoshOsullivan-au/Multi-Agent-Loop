@@ -1,0 +1,13 @@
+{
+  "name": "multi-agent-loop",
+  "owner": { "name": "JoshOsullivan-au", "url": "https://github.com/JoshOsullivan-au" },
+  "metadata": { "description": "One plugin: a verified multi-agent loop for Claude Code." },
+  "plugins": [
+    {
+      "name": "multi-agent-loop",
+      "source": "./plugins/multi-agent-loop",
+      "description": "Run several Claude agents on one goal and prove the result.",
+      "category": "development"
+    }
+  ]
+}

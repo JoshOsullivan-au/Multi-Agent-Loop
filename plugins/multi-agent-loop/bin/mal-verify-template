@@ -1,0 +1,130 @@
+#!/bin/bash
+# mal-verify-template: print a done-check skeleton for a task.
+#
+#   mal-verify-template <name>
+#
+# The skeleton has pass() and fail() counters, a process-group watchdog (start_group,
+# wait_code, kill_group, run_limited), a work folder under $TMPDIR removed on exit, and
+# exit 0 only when checks ran and all passed. Save it, add checks, run it with /bin/bash.
+
+if [ $# -ne 1 ] || [ -z "$1" ]; then
+  printf 'usage: mal-verify-template <name>\n' >&2
+  exit 64
+fi
+NAME=$1
+case "$NAME" in
+  *[!A-Za-z0-9._-]* | .* | -*)
+    printf 'mal-verify-template: name may hold only letters, digits, dot, dash and underscore\n' >&2
+    exit 64
+    ;;
+esac
+
+sed "s/@NAME@/$NAME/g" <<'TEMPLATE'
+#!/bin/bash
+# Done check: @NAME@. Exits 0 only when at least one check ran and every check passed.
+# Prints one PASS or FAIL line per check. Never prints a secret.
+# Temp files live under $TMPDIR and are removed on exit. Child processes run in their own
+# process group, so a hung tool and all its children are killed (SIGKILL to the group).
+# Run the check on the unfixed code first: it must show exit 1 on the reported fault.
+# A fake tool must fail like the real one (signals, stdin, timing). For a time limit,
+# use one total budget for all tries, not a fixed limit per try.
+
+TMPBASE="${TMPDIR:-/tmp}"
+TMPBASE="${TMPBASE%/}"
+WORK=$(mktemp -d "$TMPBASE/@NAME@.XXXXXX") || exit 2
+PGIDS=()
+CLEANUP=()
+PASSES=0
+FAILS=0
+SKIPS=0
+
+pass() { printf 'PASS %s: %s\n' "$1" "${2:-}"; PASSES=$((PASSES + 1)); }
+fail() { printf 'FAIL %s: %s\n' "$1" "${2:-}"; FAILS=$((FAILS + 1)); }
+# A skipped check proves nothing, so it counts as not passed.
+skip() { printf 'SKIP %s: %s\n' "$1" "${2:-}"; SKIPS=$((SKIPS + 1)); }
+now_ms() { perl -MTime::HiRes=time -e 'printf "%d", time*1000'; }
+excerpt() { head -c 300 "$1" 2>/dev/null | tr '\n' ' '; }
+
+# Total time budget: budget_start SECONDS once, then budget_left gives the seconds left.
+budget_start() { BUDGET_END_MS=$(($(now_ms) + $1 * 1000)); }
+budget_left() {
+  local left=$(((BUDGET_END_MS - $(now_ms)) / 1000))
+  [ "$left" -gt 0 ] || left=0
+  printf '%d' "$left"
+}
+
+# start_group NAME STDIN_PATH CMD...  Runs CMD in its own process group in the background.
+# Writes $WORK/NAME.{out,err,pgid,code}. The code file appears when the process ends.
+start_group() {
+  local name=$1 in=$2
+  shift 2
+  rm -f "$WORK/$name.code" "$WORK/$name.pgid"
+  (
+    perl -e 'setpgrp(0,0); open(F,">",shift) or die; print F $$; close F; exec @ARGV' \
+      "$WORK/$name.pgid" "$@" <>"$in" >"$WORK/$name.out" 2>"$WORK/$name.err"
+    echo $? >"$WORK/$name.code"
+  ) 2>/dev/null &
+  disown $! 2>/dev/null
+  local i=0
+  while [ ! -s "$WORK/$name.pgid" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  PGIDS+=("$(cat "$WORK/$name.pgid" 2>/dev/null)")
+  CLEANUP+=("$(cat "$WORK/$name.pgid" 2>/dev/null)")
+}
+
+# kill_group PGID: TERM, then KILL, to the whole process group.
+kill_group() {
+  local g=$1 i
+  [ -n "$g" ] || return 0
+  for i in "${!CLEANUP[@]}"; do [ "${CLEANUP[$i]}" = "$g" ] && CLEANUP[$i]=""; done
+  kill -TERM -- "-$g" 2>/dev/null
+  sleep 0.3
+  kill -KILL -- "-$g" 2>/dev/null
+  return 0
+}
+
+# wait_code NAME LIMIT_SECONDS: returns 0 and sets CODE and ELAPSED_MS if the process ended
+# in time, else returns 1.
+wait_code() {
+  local name=$1 limit_ms=$(($2 * 1000)) t0
+  t0=$(now_ms)
+  while [ ! -s "$WORK/$name.code" ]; do
+    ELAPSED_MS=$(($(now_ms) - t0))
+    [ "$ELAPSED_MS" -ge "$limit_ms" ] && return 1
+    sleep 0.2
+  done
+  ELAPSED_MS=$(($(now_ms) - t0))
+  CODE=$(cat "$WORK/$name.code")
+  return 0
+}
+
+# run_limited NAME LIMIT_SECONDS CMD...  Runs CMD with stdin from /dev/null and a time
+# limit. Returns 0 and sets CODE when it ended in time; returns 1 after killing the group.
+# Output is in $WORK/NAME.out and $WORK/NAME.err.
+run_limited() {
+  local name=$1 limit=$2 rc
+  shift 2
+  start_group "$name" /dev/null "$@"
+  if wait_code "$name" "$limit"; then rc=0; else rc=1; CODE=""; fi
+  kill_group "$(cat "$WORK/$name.pgid" 2>/dev/null)"
+  return "$rc"
+}
+
+# The final status is set here, so checks added anywhere below still run.
+finish() {
+  local g
+  for g in "${CLEANUP[@]}"; do kill_group "$g"; done
+  rm -rf "$WORK"
+  printf 'passed=%s failed=%s skipped=%s\n' "$PASSES" "$FAILS" "$SKIPS"
+  if [ "$PASSES" -gt 0 ] && [ "$FAILS" -eq 0 ] && [ "$SKIPS" -eq 0 ]; then exit 0; else exit 1; fi
+}
+trap finish EXIT
+
+# Example check (replace it):
+# if run_limited c1 10 bash ./my-tool.sh; then
+#   if [ "$CODE" -eq 0 ]; then pass "1 runs" "exit 0 in $ELAPSED_MS ms"; else fail "1 runs" "exit $CODE: $(excerpt "$WORK/c1.err")"; fi
+# else
+#   fail "1 runs" "still running after 10 s"
+# fi
+
+# Checks go here.
+TEMPLATE

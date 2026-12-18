@@ -1,0 +1,13 @@
+#!/bin/bash
+# mal-batch: run many single-shot prompts through the Claude Message Batches API at half price.
+#
+#   mal-batch plan    <requests.jsonl>
+#   mal-batch submit  <requests.jsonl> --max-cost-usd <N>
+#   mal-batch wait    <batch-id> [--timeout <seconds>]
+#   mal-batch results <batch-id> <out.jsonl>
+#   mal-batch cancel  <batch-id>
+#
+# The work is in scripts/mal_batch.py. It needs uv (https://docs.astral.sh/uv/), which fetches
+# the official anthropic SDK. plan sends nothing and needs no credentials.
+command -v uv >/dev/null 2>&1 || { echo "mal-batch: uv is not installed (https://docs.astral.sh/uv/)" >&2; exit 1; }
+exec uv run --quiet --script "$(dirname "$0")/../scripts/mal_batch.py" "$@"

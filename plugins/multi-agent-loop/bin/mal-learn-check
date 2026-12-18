@@ -1,0 +1,214 @@
+#!/bin/bash
+# mal-learn-check: validate a proposed lessons entry, or list the rules that match tags.
+#
+#   mal-learn-check <store> <entry-file>
+#   mal-learn-check --read <store> <tag>[,<tag>...]
+#
+# Validate: runs mal-secret-scan on the entry first, then checks the header and the 7
+# template fields (Status, Tags, Seen, Symptom, Cause, Rule, Evidence). On pass it prints the
+# entry block with the next free ID, ready for the Edit tool, and exits 0. When an active
+# entry has the same tags and the same normalised rule it prints "DUPLICATE L-NNN" and a diff
+# that raises Seen by 1 and adds the date, and exits 0. Any fault: reason on stderr, nothing
+# on stdout, exit 1.
+# --read: prints "L-NNN: <rule>" for each active entry with at least one matching tag. Exit 0.
+# Writes nothing. Store path: MAL_HOME, else CLAUDE_PLUGIN_DATA, else <store>.
+
+usage() {
+  printf 'usage: mal-learn-check <store> <entry-file>\n' >&2
+  printf '       mal-learn-check --read <store> <tag>[,<tag>...]\n' >&2
+  exit 64
+}
+
+MODE=check
+if [ "${1:-}" = "--read" ]; then
+  MODE="read"
+  shift
+fi
+STORE_ARG=""
+case $# in
+  2) STORE_ARG=$1; ARG=$2 ;;
+  1) ARG=$1 ;;
+  0) ARG="" ;;
+  *) usage ;;
+esac
+if [ -n "${MAL_HOME:-}" ]; then STORE=$MAL_HOME
+elif [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then STORE=$CLAUDE_PLUGIN_DATA
+elif [ -n "$STORE_ARG" ]; then STORE=$STORE_ARG
+else printf 'no store path\n' >&2; exit 1
+fi
+STORE=${STORE%/}
+[ -n "$ARG" ] || usage
+LESSONS="$STORE/LEARNINGS.md"
+if [ ! -r "$LESSONS" ]; then
+  printf 'mal-learn-check: no lessons file at %s\n' "$LESSONS" >&2
+  exit 1
+fi
+
+if [ "$MODE" = check ]; then
+  if [ ! -f "$ARG" ] || [ ! -r "$ARG" ]; then
+    printf 'mal-learn-check: cannot read entry file %s\n' "$ARG" >&2
+    exit 1
+  fi
+  SCAN="$(cd "$(dirname "$0")" && pwd)/mal-secret-scan"
+  if [ ! -f "$SCAN" ]; then
+    printf 'mal-learn-check: mal-secret-scan not found next to this script\n' >&2
+    exit 1
+  fi
+  /bin/bash "$SCAN" "$ARG" >/dev/null 2>&1
+  SRC=$?
+  if [ "$SRC" -ne 0 ]; then
+    /bin/bash "$SCAN" "$ARG" 2>&1 | grep -v '^clean: ' >&2
+    if [ "$SRC" -eq 1 ]; then
+      printf 'mal-learn-check: secret pattern in the entry; no entry printed\n' >&2
+    else
+      printf 'mal-learn-check: secret scan failed (exit %s); no entry printed\n' "$SRC" >&2
+    fi
+    exit 1
+  fi
+fi
+
+TODAY=$(date +%F)
+# perl prints the result on stdout and reasons on stderr; output is held until it passes.
+OUT=$(perl -e '
+use strict;
+use warnings;
+
+my ($mode, $lessons, $arg, $today) = @ARGV;
+my @FIELDS = qw(Status Tags Seen Symptom Cause Rule Evidence);
+
+sub norm_tags {
+  my $t = lc(shift // "");
+  my %h;
+  for my $x (split /,/, $t) { $x =~ s/^\s+|\s+$//g; $h{$x} = 1 if length $x; }
+  return join(",", sort keys %h);
+}
+sub norm_rule {
+  my $r = lc(shift // "");
+  $r =~ s/[^a-z0-9]+/ /g;
+  $r =~ s/^\s+|\s+$//g;
+  return $r;
+}
+sub empty_value {
+  my $v = shift // "";
+  $v =~ s/^\s+|\s+$//g;
+  return 1 if $v eq "";
+  return 1 if $v =~ /^<[^>]*>$/;
+  return 0;
+}
+
+# parse(path, entry_mode): entry_mode accepts any ### header.
+sub parse {
+  my ($path, $entry_mode) = @_;
+  open(my $fh, "<", $path) or return undef;
+  my (@entries, $cur, $fence, $last);
+  $fence = 0;
+  while (my $l = <$fh>) {
+    $l =~ s/\r?\n$//;
+    if ($l =~ /^\s*```/) { $fence = !$fence; next unless $entry_mode; next; }
+    next if $fence && !$entry_mode;
+    my $hdr = $entry_mode ? qr/^###\s+(.*)$/ : qr/^###\s+(L-\d+\b.*)$/;
+    if ($l =~ $hdr) {
+      my $h = $1;
+      my ($id, $title) = (undef, $h);
+      if ($h =~ /^L-(\d+|N+|\?+|X+)\b\s*(.*)$/i) { $id = $1; $title = $2; }
+      $cur = { id => $id, title => $title, f => {}, seen_line => undef };
+      push @entries, $cur;
+      $last = undef;
+      next;
+    }
+    if ($l =~ /^#{1,3}\s/) { $cur = undef; next; }
+    next unless $cur;
+    if ($l =~ /^\s*-\s*([A-Za-z][A-Za-z ]*?)\s*:\s*(.*)$/) {
+      my ($k, $v) = (lc $1, $2);
+      $cur->{f}{$k} = $v;
+      $cur->{seen_line} = $l if $k eq "seen";
+      $last = $k;
+    } elsif ($l =~ /^\s+\S/ && defined $last) {
+      (my $t = $l) =~ s/^\s+//;
+      $cur->{f}{$last} .= " $t";
+    } elsif ($l =~ /^\s*$/) {
+      $last = undef;
+    }
+  }
+  close $fh;
+  return \@entries;
+}
+
+sub status_of { my $s = lc(shift->{f}{status} // ""); $s =~ s/^\s+//; $s =~ /^(\w+)/; return $1 // ""; }
+
+my $store = parse($lessons, 0);
+die "mal-learn-check: cannot read $lessons\n" unless $store;
+
+if ($mode eq "read") {
+  my %want;
+  for my $t (split /,/, lc $arg) { $t =~ s/^\s+|\s+$//g; $want{$t} = 1 if length $t; }
+  for my $e (@$store) {
+    next unless status_of($e) eq "active";
+    my $hit = 0;
+    for my $t (split /,/, lc($e->{f}{tags} // "")) { $t =~ s/^\s+|\s+$//g; $hit = 1 if $want{$t}; }
+    next unless $hit;
+    my $r = $e->{f}{rule} // ""; $r =~ s/^\s+|\s+$//g;
+    printf "L-%03d: %s\n", $e->{id}, $r;
+  }
+  exit 0;
+}
+
+my $cand = parse($arg, 1);
+die "mal-learn-check: cannot read entry file $arg\n" unless $cand;
+if (!@$cand) { print STDERR "mal-learn-check: no header line (### L-NNN <rule in a few words>)\n"; exit 1; }
+if (@$cand > 1) { print STDERR "mal-learn-check: the entry file holds more than one entry\n"; exit 1; }
+my $e = $cand->[0];
+my @bad;
+my $title = $e->{title}; $title =~ s/^\s+|\s+$//g;
+push @bad, "header has no title" if empty_value($title);
+for my $k (@FIELDS) {
+  push @bad, "missing or empty $k" if empty_value($e->{f}{lc $k});
+}
+my $seen = $e->{f}{seen} // "";
+if (!empty_value($seen)) {
+  push @bad, "Seen must start with a count" unless $seen =~ /^\s*\d+/;
+  push @bad, "Seen needs a date as YYYY-MM-DD" unless $seen =~ m{\b\d{4}-\d\d-\d\d\b};
+}
+if (@bad) { print STDERR "mal-learn-check: $_\n" for @bad; exit 1; }
+
+my $max = 0;
+for my $x (@$store) { $max = $x->{id} if $x->{id} > $max; }
+my $next = sprintf("L-%03d", $max + 1);
+
+my $ct = norm_tags($e->{f}{tags});
+my $cr = norm_rule($e->{f}{rule});
+for my $x (@$store) {
+  next unless status_of($x) eq "active";
+  next unless norm_tags($x->{f}{tags}) eq $ct && norm_rule($x->{f}{rule}) eq $cr;
+  my $old = $x->{seen_line} // "- Seen: " . ($x->{f}{seen} // "");
+  my $date = ($seen =~ m{\b(\d{4}-\d\d-\d\d)\b}) ? $1 : $today;
+  my $val = $x->{f}{seen} // "";
+  my $new;
+  if ($val =~ /^\s*(\d+)\s*\((.*)\)\s*$/) {
+    my ($c, $in) = ($1, $2);
+    my $sep = ($in =~ /;/) ? "; " : ", ";
+    $new = sprintf("- Seen: %d (%s%s%s)", $c + 1, $in, $sep, $date);
+  } elsif ($val =~ /^\s*(\d+)/) {
+    $new = sprintf("- Seen: %d (%s)", $1 + 1, $date);
+  } else {
+    $new = "- Seen: 2 ($date)";
+  }
+  printf "DUPLICATE L-%03d\n", $x->{id};
+  print "- $old\n";
+  print "+ $new\n";
+  exit 0;
+}
+
+if (defined $e->{id} && $e->{id} =~ /^\d+$/ && sprintf("L-%03d", $e->{id}) ne $next) {
+  printf STDERR "mal-learn-check: note: ID L-%s replaced by the next free ID %s\n", $e->{id}, $next;
+}
+print "### $next $title\n";
+for my $k (@FIELDS) {
+  my $v = $e->{f}{lc $k}; $v =~ s/^\s+|\s+$//g;
+  print "- $k: $v\n";
+}
+exit 0;
+' "$MODE" "$LESSONS" "$ARG" "$TODAY")
+RC=$?
+[ -n "$OUT" ] && [ "$RC" -eq 0 ] && printf '%s\n' "$OUT"
+exit "$RC"

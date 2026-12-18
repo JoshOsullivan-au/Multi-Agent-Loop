@@ -1,0 +1,170 @@
+#!/bin/bash
+# mal-run: open, check, pause, resume and close one loop run.
+#
+#   mal-run start     <store> <session> [--force]
+#   mal-run set-check <store> <session> [--task <id or exact subject>] -- <cmd...>
+#   mal-run pause     <store> <session> <note-file>
+#   mal-run resume    <store> <session> [--from <old-session>]
+#   mal-run status    <store>
+#   mal-run end       <store> <session> [--no-lessons "<reason>"]
+#
+# State is in <store>/state/<session>/: run-marker (start epoch, then the checksum of
+# LEARNINGS.md at start), done-check, task-checks, paused, no-lessons, decisions.tsv, red.log
+# and the block counters. A check is saved with the folder it was recorded from.
+# end needs a lesson recorded in this run, or a reason. Usage errors exit 64, refusals exit 1.
+. "$(dirname "$0")/../scripts/lib.sh" || exit 1
+
+usage() {
+  sed -n '4,9s/^# *//p' "$0" >&2
+  exit 64
+}
+die() {
+  printf 'mal-run: %s\n' "$1" >&2
+  exit 1
+}
+
+[ $# -ge 2 ] || usage
+ACTION=$1
+mal_store "$2" || die "no store path"
+shift 2
+
+if [ "$ACTION" = status ]; then
+  [ $# -eq 0 ] || usage
+  n=0
+  for marker in "$STORE"/state/*/run-marker; do
+    [ -f "$marker" ] || continue
+    n=$((n + 1))
+    dir=$(dirname "$marker")
+    since=$(perl -MPOSIX -e 'print strftime("%Y-%m-%d %H:%M", localtime shift)' "$(sed -n 1p "$marker")")
+    if [ -f "$dir/paused" ]; then
+      printf 'paused  %s  since %s  note %s\n' "$(basename "$dir")" "$since" "$(sed -n 1p "$dir/paused")"
+    else
+      printf 'active  %s  since %s  check %s\n' "$(basename "$dir")" "$since" "$(sed -n 1p "$dir/done-check" 2>/dev/null || echo none)"
+    fi
+  done
+  [ "$n" -gt 0 ] || echo "no open runs"
+  exit 0
+fi
+
+[ $# -ge 1 ] || usage
+SESSION=$1
+shift
+if ! mal_session_ok "$SESSION"; then
+  printf 'mal-run: bad session id\n' >&2
+  exit 64
+fi
+DIR="$STORE/state/$SESSION"
+MARKER="$DIR/run-marker"
+umask 077
+
+lock() {
+  mal_lock "$DIR/.lock"
+  case $? in 0) ;; 3) die "state lock busy: $DIR/.lock" ;; *) die "$NOT_WRITABLE" ;; esac
+}
+save() { mal_write "$1" "$2" || die "$NOT_WRITABLE"; }
+# quote TEXT: TEXT as one single-quoted shell word.
+quote() { printf "%s" "$1" | perl -0777 -pe 's/\x27/\x27\\\x27\x27/g; $_ = "\x27$_\x27"'; }
+need_run() { [ -f "$MARKER" ] || die "no open run in this session: use mal-run start first"; }
+remove() {
+  rm -f "$@" 2>/dev/null
+  local f
+  for f in "$@"; do [ ! -e "$f" ] || die "$NOT_WRITABLE"; done
+}
+
+case "$ACTION" in
+  start)
+    case "$#:${1:-}" in 0:) ;; 1:--force) ;; *) usage ;; esac
+    [ ! -f "$MARKER" ] || [ $# -eq 1 ] ||
+      die "this session already has an open run: close it with mal-run end, or drop it with start --force"
+    mkdir -p "$DIR" 2>/dev/null || die "$NOT_WRITABLE"
+    lock
+    # A new run inherits no check, reason, log or block count.
+    remove "$DIR/done-check" "$DIR/task-checks" "$DIR/paused" "$DIR/no-lessons" "$DIR/decisions.tsv" \
+      "$DIR/red.log" "$DIR"/*-blocks*
+    save "$MARKER" "$(date +%s)
+$(mal_cksum "$STORE/LEARNINGS.md")"
+    echo "run started: $MARKER"
+    ;;
+
+  set-check)
+    TASK=
+    if [ "${1:-}" = --task ]; then
+      [ $# -ge 2 ] && [ -n "$2" ] || usage
+      TASK=$2
+      shift 2
+    fi
+    [ "${1:-}" = -- ] && [ $# -ge 2 ] || usage
+    shift
+    need_run
+    if [ $# -eq 1 ]; then
+      LINE=$1
+    else
+      LINE=$(printf '%q ' "$@")
+      LINE=${LINE% }
+    fi
+    [ -n "$LINE" ] || usage
+    case "$TASK$LINE$PWD" in *$'\n'* | *$'\t'*) die "the task, the check and the folder name must each be one line with no tab" ;; esac
+    LINE="cd $(quote "$PWD") && bash -c $(quote "$LINE")"
+    lock
+    if [ -n "$TASK" ]; then
+      rest=$(TASK=$TASK perl -ne 'print unless (split /\t/)[0] eq $ENV{TASK}' "$DIR/task-checks" 2>/dev/null)
+      save "$DIR/task-checks" "${rest:+$rest
+}$TASK	$LINE"
+      echo "check saved for task: $TASK"
+    else
+      save "$DIR/done-check" "$LINE"
+      echo "done check saved: $LINE"
+    fi
+    ;;
+
+  pause)
+    [ $# -eq 1 ] || usage
+    need_run
+    [ -s "$1" ] || die "the note $1 is missing or empty: write the resume note first"
+    note="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+    lock
+    save "$DIR/paused" "$note
+$PWD"
+    echo "run paused: the Stop gate lets this session end"
+    ;;
+
+  resume)
+    if [ "${1:-}" = --from ]; then
+      [ $# -eq 2 ] || usage
+      OLD="$STORE/state/$2"
+      mal_session_ok "$2" && [ "$2" != "$SESSION" ] && [ -f "$OLD/run-marker" ] || die "no open run in session $2"
+      [ ! -f "$MARKER" ] || die "this session already has an open run"
+      mkdir -p "$DIR" 2>/dev/null || die "$NOT_WRITABLE"
+      lock
+      for f in done-check task-checks decisions.tsv red.log paused run-marker; do
+        [ ! -f "$OLD/$f" ] || mv -f "$OLD/$f" "$DIR/$f" 2>/dev/null || die "$NOT_WRITABLE"
+      done
+    else
+      [ $# -eq 0 ] || usage
+      need_run
+      lock
+    fi
+    note=$(sed -n 1p "$DIR/paused" 2>/dev/null)
+    remove "$DIR/paused"
+    echo "run resumed${note:+: read $note and check its claims before you build on them}"
+    ;;
+
+  end)
+    need_run
+    case "$#:${1:-}" in
+      0:)
+        mal_lesson_recorded "$MARKER" || die "$WHY. Add an entry, or use --no-lessons \"<reason>\". The run stays open."
+        ;;
+      2:--no-lessons)
+        [ -n "$(printf '%s' "$2" | tr -d '[:space:]')" ] || die "--no-lessons needs a reason. The run stays open."
+        lock
+        save "$DIR/no-lessons" "$(printf '%s' "$2" | tr '\n' ' ')"
+        ;;
+      *) usage ;;
+    esac
+    remove "$MARKER" "$DIR/paused"
+    echo "run ended"
+    ;;
+
+  *) usage ;;
+esac

@@ -1,0 +1,27 @@
+{
+  "name": "multi-agent-loop",
+  "displayName": "Multi-Agent Loop",
+  "version": "1.0.0",
+  "description": "Run several Claude agents on one goal and prove the result: a done check that fails first, independent reruns, fresh review, and lessons that carry over to the next run.",
+  "author": { "name": "JoshOsullivan-au", "url": "https://github.com/JoshOsullivan-au" },
+  "homepage": "https://github.com/JoshOsullivan-au/multi-agent-loop",
+  "repository": "https://github.com/JoshOsullivan-au/multi-agent-loop",
+  "license": "MIT",
+  "keywords": ["multi-agent", "orchestration", "subagents", "verification", "hooks", "batch", "workflow"],
+  "userConfig": {
+    "secret_guard": {
+      "type": "boolean",
+      "title": "Secret guard",
+      "description": "Block Bash commands that can print a secret into the transcript. Works in every session.",
+      "default": true
+    },
+    "check_limit_seconds": {
+      "type": "number",
+      "title": "Done check time limit (seconds)",
+      "description": "The Stop and TaskCompleted hooks kill a done check that runs longer than this.",
+      "default": 90,
+      "min": 1,
+      "max": 570
+    }
+  }
+}

@@ -1,0 +1,67 @@
+#!/bin/bash
+# mal-roles: print the model and effort for each role of a run.
+#
+#   mal-roles <store>           every role, as: <role> <model> <effort> <source>
+#   mal-roles <store> <role>    one role, as: <model> <effort>
+#
+# <store>/roles.conf may hold lines of the form
+#   builder = sonnet high
+#   budget = small            (small steps every default effort down once, large steps it up once)
+# A line for a role wins over the budget. The model is an alias that the Agent tool accepts.
+# A bad line stops the command with its line number, so a typo never falls back in silence.
+. "$(dirname "$0")/../scripts/lib.sh" || exit 1
+
+[ $# -ge 1 ] && [ $# -le 2 ] || { sed -n '4,5s/^# *//p' "$0" >&2; exit 64; }
+mal_store "$1" || { echo "mal-roles: no store path" >&2; exit 1; }
+perl -e '
+  use strict; use warnings;
+  my ($path, $want) = @ARGV;
+  my @effort = qw(low medium high xhigh max);
+  my %step = map { $effort[$_] => $_ } 0 .. $#effort;
+  my @default = (
+    [orchestrator => "fable",  "high"],
+    [builder      => "opus",   "high"],
+    [judge        => "opus",   "high"],
+    [reviewer     => "sonnet", "medium"],
+    [lookup       => "haiku",  "low"],
+    [batch        => "haiku",  "low"],
+  );
+  my %known = map { $_->[0] => 1 } @default;
+  my (%set, $budget);
+  if (open my $fh, "<", $path) {
+    while (<$fh>) {
+      s/#.*//; s/^\s+|\s+$//g;
+      next if $_ eq "";
+      my $fail = sub { print STDERR "mal-roles: roles.conf line $.: $_[0]\n"; exit 1 };
+      /^(\w+)\s*=\s*(\S+)(?:\s+(\S+))?$/ or $fail->("expected: <role> = <model> <effort>");
+      my ($k, $m, $e) = ($1, $2, $3);
+      if ($k eq "budget") {
+        $m =~ /^(?:small|medium|large)$/ && !defined $e or $fail->("budget is small, medium or large");
+        $budget = $m;
+        next;
+      }
+      $known{$k} or $fail->("unknown role $k");
+      $m =~ /^(?:fable|opus|sonnet|haiku|inherit)$/ or $fail->("unknown model $m");
+      defined $e && exists $step{$e} or $fail->("effort is one of @effort");
+      $set{$k} = [$m, $e];
+    }
+  }
+  my $shift = !defined $budget ? 0 : $budget eq "small" ? -1 : $budget eq "large" ? 1 : 0;
+  my $hit = 0;
+  for (@default) {
+    my ($role, $model, $eff) = @$_;
+    my $src = "default";
+    if ($set{$role}) { ($model, $eff) = @{ $set{$role} }; $src = "roles.conf" }
+    elsif ($shift) {
+      my $i = $step{$eff} + $shift;
+      $i = 0 if $i < 0;
+      $i = $#effort if $i > $#effort;
+      $eff = $effort[$i];
+      $src = "budget";
+    }
+    next if defined $want && $want ne $role;
+    $hit = 1;
+    print defined $want ? "$model $eff\n" : "$role $model $eff $src\n";
+  }
+  if (!$hit) { print STDERR "mal-roles: unknown role $want\n"; exit 1 }
+' "$STORE/roles.conf" "${@:2}"
