@@ -6,7 +6,7 @@ Claude sometimes says a job is finished when it isn't. Put five agents on the jo
 
 This [Claude Code](https://code.claude.com/docs) plugin does that checking for you. One agent plans the work and hands it out, and the others build it. The planner then runs the tests again instead of taking their word for it, and an agent that had no part in the work looks for anything they missed. Whatever fails goes back to be fixed.
 
-It's for big jobs with a lot of steps, like a migration, a new feature or a bug nobody can pin down. You don't need it for a quick fix.
+Use it for anything that takes more than one step: building a feature, moving to a new library, chasing a bug, researching, writing or auditing.
 
 [Uses](#what-you-can-run) · [Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Hooks](#what-the-hooks-do) · [Long runs](#let-a-run-work-alone) · [Results](#results) · [Tokens](#tokens-and-long-runs) · [Batches](#batch-processing) · [Limits](#known-limits)
 
