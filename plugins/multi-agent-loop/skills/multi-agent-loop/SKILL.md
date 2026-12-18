@@ -1,6 +1,6 @@
 ---
 name: multi-agent-loop
-description: Runs several agents on one goal and proves the result with a done check, independent reruns and a fresh review. Use when work splits into two or more independent tasks, when a hard fault needs a fix-and-verify loop, or when a long run must go on without a human. Not for a task that a few tool calls finish.
+description: Runs several agents on one goal and proves the result with a done check, independent reruns and a fresh review. Load it before you start two or more agents for one request (for example one agent per module or file). Also use it when a hard fault needs a fix-and-verify loop, or when a long run must go on without a human. Not for a task that a few tool calls finish.
 ---
 
 # Multi-Agent Loop
@@ -26,7 +26,7 @@ Bash commands do not get these variables. Where a command below says `<store>` o
 5. **Start the workers** together, with the model and effort from `mal-roles <store>`. Workers run in the background, and you get a message when each one ends. You may end your turn to wait: the Stop gate lets a session stop while agents are running. Do not poll.
 6. **Judge each report.** Rerun the task's check: `mal-rerun --claim <n> -- <check>`. On `MISMATCH`, or any exit other than 0, send the task back with the output. After three returns on the same check, stop and ask the human.
 7. **Join.** Merge the work, then run the whole check on the result. Passing parts do not prove the join.
-8. **Review.** Start a fresh `multi-agent-loop:reviewer`. Each finding that you can reproduce becomes a new check that fails first, then a fix. Review again after a fix to a guard, a parser or anything that handles secrets or money.
+8. **Review. Do not skip this step, also when every check is green.** After the join check passes, start a fresh `multi-agent-loop:reviewer` on the joined change, and report the work as done only after its report. A green check proves only what it tests. Each finding that you can reproduce becomes a new check that fails first, then a fix. Review again after a fix to a guard, a parser or anything that handles secrets or money.
 9. **Close.** Record the lessons (`multi-agent-loop:learn`), then close with `multi-agent-loop:end`.
 
 ## Choose the pattern
