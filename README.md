@@ -2,9 +2,7 @@
 
 ![Vintage cartoon workshop: a conductor directs three robot workers along a looping conveyor belt, an owl inspector approves one gear, a cracked gear returns to a worker, and a guard dog sits on a locked safe](assets/readme-hero.webp)
 
-Claude sometimes says a job is finished when it isn't. Put five agents on the job and you have five of those to check.
-
-This [Claude Code](https://code.claude.com/docs) plugin does that checking for you. One agent plans the work and hands it out, and the others build it. The planner then runs the tests again instead of taking their word for it, and an agent that had no part in the work looks for anything they missed. Whatever fails goes back to be fixed.
+This [Claude Code](https://code.claude.com/docs) plugin runs a multi-step job with a team of agents. One agent plans the work and hands it out, and the others build it. The planner runs their tests again before it accepts the work. Then an agent that had no part in the job reviews the result, and anything it finds goes back to be fixed.
 
 Use it for anything that takes more than one step: building a feature, moving to a new library, chasing a bug, researching, writing or auditing.
 
@@ -12,21 +10,19 @@ Use it for anything that takes more than one step: building a feature, moving to
 
 ## The problem it solves
 
-**An agent can report that work is done when it is not, and more agents give you more reports to check.**
+**When several agents work on one goal, you need to know that the finished work is right.**
 
-Anthropic's [best practices](https://code.claude.com/docs/en/best-practices) describe the cause: "Claude stops when the work looks done." If Claude has nothing to run that proves the result, you become the test suite.
+Each subagent [works in its own context](https://code.claude.com/docs/en/sub-agents) and returns a summary to the main session. Anthropic's [best practices](https://code.claude.com/docs/en/best-practices) say to give Claude a check that it can run, such as a test, so that it can see for itself if the work is right.
 
-Several agents make this harder. [Each subagent works in its own context](https://code.claude.com/docs/en/sub-agents) and returns a summary, so the main session does not see the work itself. Five agents can give you five confident reports. Parts that pass alone can still fail when you join them.
+This plugin builds that check into each step:
 
-This plugin treats each report as a claim and asks for evidence:
-
-| What goes wrong | What the plugin does |
+| Your question | How the plugin answers it |
 |---|---|
-| "All tests pass", but nobody ran them | The orchestrator runs the same check again and compares the exit codes |
-| The check passes on broken code | The check must fail on the fault before the work starts |
-| The agent that wrote the code also approves it | A fresh agent, who did not see how the code was written, reviews the result |
-| Claude skips an instruction | Hooks run the check when Claude tries to stop. Claude Code runs them each time, whatever the model decides |
-| The next session repeats the mistake | The run records a lesson, and later runs read it |
+| Did the tests pass? | The orchestrator runs the same check again and compares the exit codes |
+| Can the check see the fault? | The check must fail on the fault before the work starts |
+| Did anyone else look at the work? | A fresh agent, who did not see how the work was made, reviews the result |
+| Does the check run every time? | While a run is open, hooks run it when Claude is about to stop |
+| Does the next run learn from this one? | The run records a lesson, and later runs read it |
 
 ## What you can run
 
@@ -37,7 +33,7 @@ The loop is made for goals that take several steps and more than one agent. The 
 
 The work does not have to be code. You need a goal, steps that separate agents can own, and a way to tell that the result is right. The loop also helps with a single fault that is hard to find.
 
-| Work | Example | What proves it |
+| Work | Example | How it is checked |
 |---|---|---|
 | Build | Add an API, its client and its docs | The tests and an end-to-end run pass |
 | Debug | Find why a job hangs one time in ten | A check that shows the hang, then passes after the fix |
@@ -48,7 +44,7 @@ The work does not have to be code. You need a goal, steps that separate agents c
 | Audit | Review a change to sign-in or payments | Each finding has a command that reproduces it |
 | Design | Choose between several good approaches | A rubric that is written before the work starts |
 
-Some results need judgement, and no command can fully prove them. For those, the check covers what can be measured, and a fresh reviewer or a judge scores the rest against a written brief.
+For results that need judgement, the check covers what can be measured, and a fresh reviewer or a judge scores the rest against a written brief.
 
 ## Install
 
@@ -101,9 +97,9 @@ mal-rerun --claim 0 -- bash verify-launch.sh
 
 The hang is gone, but the fix left a process behind. The task goes back to the builder with this output. The [full example](plugins/multi-agent-loop/skills/multi-agent-loop/references/example.md) follows the run to the end.
 
-### When to use one agent
+### One session or several agents
 
-Stay in one session when each step needs the full context of the step before, or when a few tool calls can finish the job. Each extra agent costs tokens and loses some context in the handover. The skill tells Claude the same thing.
+The skill helps Claude choose. It uses several agents when the steps can go to separate agents, side by side or in order. It stays in one session when each step needs the full context of the step before, or when a few tool calls finish the job. You can also choose for yourself: `/multi-agent-loop:start` opens a run on any task.
 
 ## How a run works
 
@@ -113,10 +109,10 @@ Stay in one session when each step needs the full context of the step before, or
 2. **Split the work.** Each task gets its own files and its own check. Two tasks that need the same file become one task, or they run in order.
 3. **Build.** The workers of a stage start together. Each worker sees only its brief and the project's `CLAUDE.md`. The next stage starts when the check of this stage passes.
 4. **Rerun.** The orchestrator repeats each check. After three failed returns on the same check, it stops and asks you.
-5. **Join and review.** The whole check runs on the merged work, because parts that pass alone can fail together. Then a fresh reviewer looks for what the check missed.
+5. **Join and review.** The whole check runs on the merged work. Then a fresh reviewer looks for what the check missed.
 6. **Close.** A finding that can be reproduced becomes a new check, and the loop starts again. When no serious finding is left, the run records what it learned and closes.
 
-The lessons go into a file that the next run reads, so the same mistake is less likely to cost you twice.
+The lessons go into a file that the next run reads.
 
 ### The agents
 
@@ -156,7 +152,7 @@ Claude can load most of these when it needs them. You can also type them. Only y
 
 ## What the hooks do
 
-A prompt is a request, and a model can ignore it. A hook is code that Claude Code runs each time.
+A hook is code that Claude Code runs each time, whatever the model decides.
 
 **In every session**
 
@@ -243,17 +239,15 @@ To be sure that it starts, use `/multi-agent-loop:start`.
 
 ### What this tells you
 
-On a small job, Claude reached the right result with or without the loop. The loop added an independent review each time, for about 11 cents and 43 seconds more. It also stayed off when the job was too small to need it.
+Every run fixed both faults, with the loop and without it. With the loop, each run also had an independent review, for about 11 cents and 43 seconds more. The skill started in 18 of the 19 runs where it should, and stayed off in all 11 where it should.
 
-That trade makes sense when a wrong "done" is expensive, such as a migration, a security fix or a long run that nobody watches. For a quick fix, use one session.
-
-These are small samples on small coding projects. The other kinds of work in [What you can run](#what-you-can-run) have no benchmark yet. They do not show that the loop fixes more faults, and there is no benchmark yet on a large codebase. Two details matter when you compare the columns. The runs with the loop asked for the skill by name. They also came before a last edit to the text that decides when the skill starts. The times include the graders, and the costs do not.
+The samples are small, and they come from small coding projects. We have not yet measured large codebases or the other kinds of work in [What you can run](#what-you-can-run). In the first table, the runs with the loop asked for the skill by name, and they used an earlier version of its text. The times include the graders, and the costs do not.
 
 You can [run the evals yourself](CONTRIBUTING.md#run-the-checks). They call a real model and cost money.
 
 ## Tokens and long runs
 
-Claude Code sends the whole conversation with each request, so a long session pays for its history again and again. [Prompt caching](https://code.claude.com/docs/en/prompt-caching) makes the repeated part cheaper, but it still counts. Several agents add their own conversations on top.
+Claude Code sends the whole conversation with each request, so token use grows with the length of the session. [Prompt caching](https://code.claude.com/docs/en/prompt-caching) makes the repeated part cheaper. Each agent adds its own conversation.
 
 In [Anthropic's own data](https://www.anthropic.com/engineering/multi-agent-research-system), single agents used about 4 times the tokens of a chat, and multi-agent systems used about 15 times. Your number depends on the job.
 
@@ -272,20 +266,19 @@ In [Anthropic's own data](https://www.anthropic.com/engineering/multi-agent-rese
 
 ### What happens when Claude compacts
 
-When a session nears its context limit, Claude Code replaces the history with a summary. This is compaction. Detail can get lost, so the plugin keeps the important state on disk:
+When a session nears its context limit, Claude Code replaces the history with a summary. This is compaction. The plugin keeps the important state on disk, so a run does not depend on the summary:
 
 - The open run, its done check and the decision log are files. A summary cannot change them.
 - After each compaction, a hook tells Claude that the run is open, names the done check and asks it to load the skill again.
-- The gates read the check from disk, so they still work when the summary forgets it.
+- The gates read the check from disk, so they work the same after a compaction.
 - `/multi-agent-loop:pause` writes a note with the goal, what is proven, what is only claimed and the next step. A new session can continue from that note with a clean context.
 
 Claude Code compacts by itself, and you do not need to do it by hand during a run. Between two unrelated jobs, use `/clear`. It costs nothing, while `/compact` must first read the whole conversation.
 
 ### How to spend less
 
-- Use the loop where a wrong result costs more than the extra tokens.
 - Lower the effort before you change the model. `/multi-agent-loop:setup small` lowers each role by one step.
-- Compare the cost of a finished task, not of one request. A cheap worker that fails three times is not cheap.
+- Compare the cost of a finished task, with its retries, and not of one request.
 - Remember that each model has its own prompt cache. A mixed team does not share cached context.
 - Send bulk prompts through a [batch](#batch-processing). It is billed to your Claude API account, not to a Claude subscription.
 
@@ -343,7 +336,7 @@ Batches need uv and a Claude API sign-in: run `ant auth login`, or set `ANTHROPI
 ## Known limits
 
 - **The secret guard reads command text.** It catches accidents. It cannot see inside `python -c` or a remote shell, and it does not stop a person who wants to bypass it. The [notes on secrets](plugins/multi-agent-loop/skills/multi-agent-loop/references/secrets.md) list what it misses.
-- **A check proves only what it tests.** A weak done check gives you a weak guarantee. The review step exists for this reason.
+- **A check covers what it tests.** The review step looks for what the check does not cover.
 - **The gates have no real-model eval yet.** Their tests use the real Claude Code CLI with a stub model, because the eval sandbox blocks the `mal-*` tools.
 
 ## Contribute

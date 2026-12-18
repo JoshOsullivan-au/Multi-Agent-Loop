@@ -1,6 +1,6 @@
 # Multi-Agent Loop
 
-Claude sometimes says a job is finished when it isn't. This plugin is for multi-step jobs. One agent plans the work and hands it out, and the others build it. The planner runs the tests again itself, and an agent that had no part in the work looks for anything they missed. If Claude tries to stop while the tests still fail, a hook sends it back.
+This plugin runs a multi-step job with a team of agents. One agent plans the work and hands it out, and the others build it. The planner runs their tests again before it accepts the work, and an agent that had no part in the job reviews the result. While a run is open, a hook runs the check when Claude is about to stop.
 
 Ask for the work in your own words ("split this over several agents and verify it"), or start with `/multi-agent-loop:start`. It needs bash and Perl; batches also need [uv](https://docs.astral.sh/uv/).
 
