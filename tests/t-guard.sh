@@ -109,7 +109,8 @@ alw "make test"
 
 # A command that is too slow to check is blocked, not let through by the hook timeout.
 t0=$(date +%s)
-guard "gcloud $(printf 'auth %.0s' $(seq 30000))x; $GH"; is_rc "a padded command" 2
+# Built inside perl: Linux allows at most 128 KB in one argument.
+hook secret-guard.pl "$(perl -e 'printf q({"tool_input":{"command":"gcloud %sx; %s"}}), "auth " x 30000, shift' "$GH")"; is_rc "a padded command" 2
 if [ $(($(date +%s) - t0)) -lt 15 ]; then ok; else bad "the guard ran too long"; fi
 guard "$(printf '${D}(%.0s' $(seq 500))"; is_rc "deep nesting" 0; empty "deep nesting prints no warnings" "$ERR"
 
