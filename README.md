@@ -2,9 +2,11 @@
 
 ![Vintage cartoon workshop: a conductor directs three robot workers along a looping conveyor belt, an owl inspector approves one gear, a cracked gear returns to a worker, and a guard dog sits on a locked safe](assets/readme-hero.webp)
 
-A [Claude Code](https://code.claude.com/docs) plugin for multi-step, multi-agent work. It gives one goal to several agents and proves the result before it calls the work done. Use it to build, debug, migrate, research, write or audit.
+Claude sometimes says a job is finished when it isn't. Put five agents on the job and you have five of those to check.
 
-The picture shows how it works. The conductor is the orchestrator: it plans the work and gives each robot one task. The owl is a reviewer who did not build the part. The cracked gear goes back to the worker who made it. The dog guards your secrets.
+This [Claude Code](https://code.claude.com/docs) plugin does that checking for you. One agent plans the work and hands it out, and the others build it. The planner then runs the tests again instead of taking their word for it, and an agent that had no part in the work looks for anything they missed. Whatever fails goes back to be fixed.
+
+It's for big jobs with a lot of steps, like a migration, a new feature or a bug nobody can pin down. You don't need it for a quick fix.
 
 [Uses](#what-you-can-run) · [Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Hooks](#what-the-hooks-do) · [Long runs](#let-a-run-work-alone) · [Results](#results) · [Tokens](#tokens-and-long-runs) · [Batches](#batch-processing) · [Limits](#known-limits)
 
