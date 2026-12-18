@@ -63,7 +63,7 @@ for model, a, b in re.findall(r'"(claude-[\w-]+)": \(([\d.]+), ([\d.]+)\),\n', (
 files = [p for p in repo.rglob("*") if p.is_file() and not {".git", "results", "__pycache__", ".ruff_cache"} & set(p.parts)]
 for p in files:
     text = p.read_bytes().decode("utf-8", "replace"); rel = p.relative_to(repo)
-    check("\ufffd" not in text or rel.as_posix() in {"assets/readme-hero.webp", "assets/how-a-run-works.webp"}, f"{rel}: not a text file")
+    check("\ufffd" not in text or rel.as_posix() in {"assets/readme-hero.webp", "assets/how-a-run-works.webp", "assets/let-a-run-work-alone.webp"}, f"{rel}: not a text file")
     for mail in re.findall(r"[\w.+-]+@(?!v\d)[\w-]+\.[\w.]+", text):
         check(mail.endswith(("example.com", "noreply.github.com")), f"{rel}: e-mail address")
     check(not re.search(r"/(?:Users|home)/[a-z]", text), f"{rel}: home folder path")

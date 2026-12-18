@@ -172,6 +172,8 @@ Open `/plugin` and select this plugin to change its two options. You can set the
 
 ## Let a run work alone
 
+<img src="assets/let-a-run-work-alone.webp" width="100%" alt="Cartoon night train that runs without its owner, who waves goodbye from a station house. A robot steers with a map and compass, another stamps tickets, a guard dog on a locked chest holds up a paw, a robot works on a star under a glass dome, an owl inspects a star, and a conductor leads from the roof.">
+
 In [Rethinking Claude Code Best Practices](https://www.youtube.com/watch?v=vlfCjWuv4es) (17 minutes), Lydia Hallie of the Claude Code team explains how to leave Claude to work for hours. Her main point is that each job you stop doing must move to the model, the harness or the environment.
 
 The table shows the jobs from the talk, and what this plugin does about each one.
