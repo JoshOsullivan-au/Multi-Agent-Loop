@@ -61,11 +61,11 @@ for model, a, b in re.findall(r'"(claude-[\w-]+)": \(([\d.]+), ([\d.]+)\),\n', (
     check(cell == [float(a), float(b)], f"batch price of {model} differs from models.md")
 # Private data. The patterns are general on purpose, so this file names nobody.
 files = [p for p in repo.rglob("*") if p.is_file() and not {".git", "results", "__pycache__", ".ruff_cache"} & set(p.parts)]
-images = {"assets/readme-hero.webp", "assets/how-a-run-works.webp", "assets/let-a-run-work-alone.webp"}
+images = {"assets/readme-hero.webp", "assets/how-a-run-works.webp", "assets/let-a-run-work-alone.webp", "docs/social-preview.jpg"}
 for p in files:
     text = p.read_bytes().decode("utf-8", "replace"); rel = p.relative_to(repo)
     if rel.as_posix() in images:  # Pixel data can look like text, so check these for metadata only.
-        check(not re.search(rb"EXIF|XMP ", p.read_bytes()), f"{rel}: image has metadata")
+        check(not re.search(rb"EXIF|Exif\0|XMP |ns\.adobe\.com", p.read_bytes()), f"{rel}: image has metadata")
         continue
     check("\ufffd" not in text, f"{rel}: not a text file")
     for mail in re.findall(r"[\w.+-]+@(?!v\d)[\w-]+\.[\w.]+", text):
