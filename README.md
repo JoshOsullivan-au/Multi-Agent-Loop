@@ -1,5 +1,7 @@
 # Multi-Agent Loop
 
+![Vintage cartoon workshop: a conductor directs three robot workers along a looping conveyor belt, an owl inspector approves one gear, a cracked gear returns to a worker, and a guard dog sits on a locked safe](assets/readme-hero.webp)
+
 A [Claude Code](https://code.claude.com/docs) plugin that runs several agents on one goal and proves the result.
 
 Agents say "done" too early. In this loop a report is only a claim. Each run has a done check that failed before the work started, the orchestrator reruns that check itself, a fresh agent reviews the result, and hooks hold the session until the check passes.
