@@ -2,11 +2,11 @@
 
 ![Vintage cartoon workshop: a conductor directs three robot workers along a looping conveyor belt, an owl inspector approves one gear, a cracked gear returns to a worker, and a guard dog sits on a locked safe](assets/readme-hero.webp)
 
-A [Claude Code](https://code.claude.com/docs) plugin that gives one goal to several agents and proves the result before it calls the work done.
+A [Claude Code](https://code.claude.com/docs) plugin that gives one goal to several agents and proves the result before it calls the work done. Use it to build, debug, migrate, research, write or audit.
 
 The picture shows how it works. The conductor is the orchestrator: it plans the work and gives each robot one task. The owl is a reviewer who did not build the part. The cracked gear goes back to the worker who made it. The dog guards your secrets.
 
-[Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Batches](#batch-processing) · [Hooks](#what-the-hooks-do) · [Results](#results) · [Tokens](#tokens-and-long-runs) · [Limits](#known-limits)
+[Uses](#what-you-can-run) · [Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Hooks](#what-the-hooks-do) · [Results](#results) · [Tokens](#tokens-and-long-runs) · [Batches](#batch-processing) · [Limits](#known-limits)
 
 ## The problem it solves
 
@@ -25,6 +25,23 @@ This plugin treats each report as a claim and asks for evidence:
 | The agent that wrote the code also approves it | A fresh agent, who did not see how the code was written, reviews the result |
 | Claude skips an instruction | Hooks run the check when Claude tries to stop. Claude Code runs them each time, whatever the model decides |
 | The next session repeats the mistake | The run records a lesson, and later runs read it |
+
+## What you can run
+
+The loop runs on any task that can be checked. It is not tied to one kind of work, and the task does not have to be code. You need a goal, parts that can be done separately or a fault that is hard to find, and a way to tell that the result is right.
+
+| Work | Example | What proves it |
+|---|---|---|
+| Build | Add an API, its client and its docs | The tests and an end-to-end run pass |
+| Debug | Find why a job hangs one time in ten | A check that shows the hang, then passes after the fix |
+| Refactor or migrate | Move 40 files to a new library | The tests pass before and after, and no old import is left |
+| Research | Compare six vendors from their own documents | Each claim has a source that a second agent opened |
+| Write | A report, a guide or a set of product pages | Required sections, working links and a review against the brief |
+| Data | Clean and join several exports | Row counts, totals and required fields match |
+| Audit | Review a change to sign-in or payments | Each finding has a command that reproduces it |
+| Design | Choose between several good approaches | A rubric that is written before the work starts |
+
+Some results need judgement, and no command can fully prove them. For those, the check covers what can be measured, and a fresh reviewer or a judge scores the rest against a written brief.
 
 ## Install
 
@@ -133,55 +150,6 @@ Claude can load most of these when it needs them. You can also type them. Only y
 | `/multi-agent-loop:interrogate` | A change is risky. Several reviewers try to break it, and only faults that a rerun proves count |
 | `/multi-agent-loop:batch` | You have many separate prompts that do not need your files or commands. See [Batch processing](#batch-processing) |
 
-## Batch processing
-
-Agents suit work that needs your files, your commands or a decision at each step. Some jobs need none of that: label 5,000 support tickets, extract fields from 800 contracts, or score an eval set. For those, the plugin uses Claude's [Message Batches API](https://platform.claude.com/docs/en/build-with-claude/batch-processing), which costs half the standard price.
-
-| Use a batch when | Use agents when |
-|---|---|
-| Each prompt stands alone | One answer decides the next step |
-| All the input fits in the prompt | The work needs your files or commands |
-| You can wait up to 24 hours | You need the result in this conversation |
-
-### What the API gives you
-
-Anthropic's documentation gave these facts on 2026-12-19:
-
-- A batch holds up to 100,000 requests or 256 MB, whichever comes first.
-- Most batches finish in less than 1 hour. Requests that have not run after 24 hours expire, and you do not pay for them.
-- Results can come back in any order. The `custom_id` of each request matches an answer to its input.
-- You can download the results for 29 days. Batches are not covered by zero data retention, so think before you send personal data.
-- The batch discount and prompt caching work together, but a cache hit is not guaranteed.
-
-| Model | Standard price, input / output | Batch price, input / output |
-|---|---|---|
-| Fable 5.2 | $8 / $40 | $4 / $20 |
-| Opus 5.5 | $4 / $20 | $2 / $10 |
-| Sonnet 5.5 | $2 / $10 | $1 / $5 |
-| Haiku 5.5, prompts up to 100,000 tokens | $0.10 / $0.50 | $0.05 / $0.25 |
-
-Prices are in US dollars for 1 million tokens. Check the [current prices](https://platform.claude.com/docs/en/about-claude/pricing) before a large job.
-
-### What the plugin adds
-
-Ask for the job, or type `/multi-agent-loop:batch`. Claude writes one request on each line of a file, then uses the `mal-batch` tool:
-
-1. **Plan.** The tool checks each request and works out the cost. It sends nothing.
-2. **Approve.** Claude shows you the number of requests, the model, the highest cost and the data that will leave your machine.
-3. **Submit.** The tool needs a cost limit, and refuses a batch that could cost more. It also leaves a receipt next to the file, so a repeated command does not pay twice.
-4. **Collect.** The tool lists each request that failed, expired, was refused or was cut off. A batch with gaps does not count as complete.
-
-This is the real output for 1,000 short test prompts to Haiku 5.5, with a limit set too low on purpose:
-
-```
-mal-batch submit requests.jsonl --max-cost-usd 0.10
-  requests=1000 claude-haiku-5-5=1000
-  estimate=US$0.1605 ceiling=US$0.2315
-  not submitted: the ceiling is over --max-cost-usd 0.1
-```
-
-Batches need uv and a Claude API sign-in: run `ant auth login`, or set `ANTHROPIC_API_KEY`.
-
 ## What the hooks do
 
 A prompt is a request, and a model can ignore it. A hook is code that Claude Code runs each time.
@@ -242,7 +210,7 @@ On a small job, Claude reached the right result with or without the loop. The lo
 
 That trade makes sense when a wrong "done" is expensive, such as a migration, a security fix or a long run that nobody watches. For a quick fix, use one session.
 
-These are small samples on small projects. They do not show that the loop fixes more faults, and there is no benchmark yet on a large codebase. Two details matter when you compare the columns. The runs with the loop asked for the skill by name. They also came before a last edit to the text that decides when the skill starts. The times include the graders, and the costs do not.
+These are small samples on small coding projects. The other kinds of work in [What you can run](#what-you-can-run) have no benchmark yet. They do not show that the loop fixes more faults, and there is no benchmark yet on a large codebase. Two details matter when you compare the columns. The runs with the loop asked for the skill by name. They also came before a last edit to the text that decides when the skill starts. The times include the graders, and the costs do not.
 
 You can [run the evals yourself](CONTRIBUTING.md#run-the-checks). They call a real model and cost money.
 
@@ -283,6 +251,57 @@ Claude Code compacts by itself, and you do not need to do it by hand during a ru
 - Compare the cost of a finished task, not of one request. A cheap worker that fails three times is not cheap.
 - Remember that each model has its own prompt cache. A mixed team does not share cached context.
 - Send bulk prompts through a [batch](#batch-processing). It is billed to your Claude API account, not to a Claude subscription.
+
+## Batch processing
+
+Batches are a side option, separate from the loop. Use one when you have many prompts that do not need an agent at all, such as labels for 5,000 support tickets. Each prompt stands alone, all its input fits in the prompt, and you can wait up to 24 hours.
+
+For those jobs, the plugin uses Claude's [Message Batches API](https://platform.claude.com/docs/en/build-with-claude/batch-processing), which costs half the standard price.
+
+<details>
+<summary><b>API limits and prices</b></summary>
+
+Anthropic's documentation gave these facts on 2026-12-19:
+
+- A batch holds up to 100,000 requests or 256 MB, whichever comes first.
+- Most batches finish in less than 1 hour. Requests that have not run after 24 hours expire, and you do not pay for them.
+- Results can come back in any order. The `custom_id` of each request matches an answer to its input.
+- You can download the results for 29 days. Batches are not covered by zero data retention, so think before you send personal data.
+- The batch discount and prompt caching work together, but a cache hit is not guaranteed.
+
+| Model | Standard price, input / output | Batch price, input / output |
+|---|---|---|
+| Fable 5.2 | $8 / $40 | $4 / $20 |
+| Opus 5.5 | $4 / $20 | $2 / $10 |
+| Sonnet 5.5 | $2 / $10 | $1 / $5 |
+| Haiku 5.5, prompts up to 100,000 tokens | $0.10 / $0.50 | $0.05 / $0.25 |
+
+Prices are in US dollars for 1 million tokens. Check the [current prices](https://platform.claude.com/docs/en/about-claude/pricing) before a large job.
+
+</details>
+
+<details>
+<summary><b>How the plugin runs a batch</b></summary>
+
+Ask for the job, or type `/multi-agent-loop:batch`. Claude writes one request on each line of a file, then uses the `mal-batch` tool:
+
+1. **Plan.** The tool checks each request and works out the cost. It sends nothing.
+2. **Approve.** Claude shows you the number of requests, the model, the highest cost and the data that will leave your machine.
+3. **Submit.** The tool needs a cost limit, and refuses a batch that could cost more. It also leaves a receipt next to the file, so a repeated command does not pay twice.
+4. **Collect.** The tool lists each request that failed, expired, was refused or was cut off. A batch with gaps does not count as complete.
+
+This is the real output for 1,000 short test prompts to Haiku 5.5, with a limit set too low on purpose:
+
+```
+mal-batch submit requests.jsonl --max-cost-usd 0.10
+  requests=1000 claude-haiku-5-5=1000
+  estimate=US$0.1605 ceiling=US$0.2315
+  not submitted: the ceiling is over --max-cost-usd 0.1
+```
+
+Batches need uv and a Claude API sign-in: run `ant auth login`, or set `ANTHROPIC_API_KEY`.
+
+</details>
 
 ## Known limits
 
