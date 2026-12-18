@@ -6,18 +6,25 @@ A [Claude Code](https://code.claude.com/docs) plugin that gives one goal to seve
 
 The picture shows how it works. The conductor is the orchestrator: it plans the work and gives each robot one task. The owl is a reviewer who did not build the part. The cracked gear goes back to the worker who made it. The dog guards your secrets.
 
-[Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Hooks](#what-the-hooks-do) · [Cost](#cost) · [Limits](#known-limits)
+[Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Batches](#batch-processing) · [Hooks](#what-the-hooks-do) · [Results](#results) · [Cost](#cost) · [Limits](#known-limits)
 
-## Why it exists
+## The problem it solves
 
-An agent can tell you that the tests pass when it did not run them. It can also fix the fault you reported and break something next to it. With one agent you may notice. With five agents you get five confident reports, and somebody has to check them all.
+**An agent can report that work is done when it is not, and more agents give you more reports to check.**
+
+Anthropic's [best practices](https://code.claude.com/docs/en/best-practices) describe the cause: "Claude stops when the work looks done." If Claude has nothing to run that proves the result, you become the test suite.
+
+Several agents make this harder. [Each subagent works in its own context](https://code.claude.com/docs/en/sub-agents) and returns a summary, so the main session does not see the work itself. Five agents can give you five confident reports. Parts that pass alone can still fail when you join them.
 
 This plugin treats each report as a claim and asks for evidence:
 
-- **The check comes first.** You agree on one command that decides when the work is done. It must fail before the work starts, because a check that never failed proves nothing.
-- **The orchestrator runs the check again.** It does not accept a worker's "exit 0". It runs the same command and compares the two results.
-- **A fresh agent reviews the result.** The reviewer did not write the code and does not know the builder's reasons, so it can question them.
-- **Hooks hold the session open.** While a run is open, a failed check sends Claude back to work with the output. After two blocks the hook lets the session end, with a warning.
+| What goes wrong | What the plugin does |
+|---|---|
+| "All tests pass", but nobody ran them | The orchestrator runs the same check again and compares the exit codes |
+| The check passes on broken code | The check must fail on the fault before the work starts |
+| The agent that wrote the code also approves it | A fresh agent, who did not see how the code was written, reviews the result |
+| Claude skips an instruction | Hooks run the check when Claude tries to stop. Claude Code runs them each time, whatever the model decides |
+| The next session repeats the mistake | The run records a lesson, and later runs read it |
 
 ## Install
 
@@ -131,7 +138,56 @@ Claude can load most of these when it needs them. You can also type them. Only y
 | `/multi-agent-loop:arena` | A hard design has several good answers. Three agents try it, a judge scores them, and the best parts are combined |
 | `/multi-agent-loop:swarm` | The job is wide: a large search, a race between ideas, or one change in many files |
 | `/multi-agent-loop:interrogate` | A change is risky. Several reviewers try to break it, and only faults that a rerun proves count |
-| `/multi-agent-loop:batch` | You have many separate prompts that need no tools. They go through the Message Batches API at half price |
+| `/multi-agent-loop:batch` | You have many separate prompts that do not need your files or commands. See [Batch processing](#batch-processing) |
+
+## Batch processing
+
+Agents suit work that needs your files, your commands or a decision at each step. Some jobs need none of that: label 5,000 support tickets, extract fields from 800 contracts, or score an eval set. For those, the plugin uses Claude's [Message Batches API](https://platform.claude.com/docs/en/build-with-claude/batch-processing), which costs half the standard price.
+
+| Use a batch when | Use agents when |
+|---|---|
+| Each prompt stands alone | One answer decides the next step |
+| All the input fits in the prompt | The work needs your files or commands |
+| You can wait up to 24 hours | You need the result in this conversation |
+
+### What the API gives you
+
+Anthropic's documentation gave these facts on 2026-12-19:
+
+- A batch holds up to 100,000 requests or 256 MB, whichever comes first.
+- Most batches finish in less than 1 hour. Requests that have not run after 24 hours expire, and you do not pay for them.
+- Results can come back in any order. The `custom_id` of each request matches an answer to its input.
+- You can download the results for 29 days. Batches are not covered by zero data retention, so think before you send personal data.
+- The batch discount and prompt caching work together, but a cache hit is not guaranteed.
+
+| Model | Standard price, input / output | Batch price, input / output |
+|---|---|---|
+| Fable 5.2 | $8 / $40 | $4 / $20 |
+| Opus 5.5 | $4 / $20 | $2 / $10 |
+| Sonnet 5.5 | $2 / $10 | $1 / $5 |
+| Haiku 5.5, prompts up to 100,000 tokens | $0.10 / $0.50 | $0.05 / $0.25 |
+
+Prices are in US dollars for 1 million tokens. Check the [current prices](https://platform.claude.com/docs/en/about-claude/pricing) before a large job.
+
+### What the plugin adds
+
+Ask for the job, or type `/multi-agent-loop:batch`. Claude writes one request on each line of a file, then uses the `mal-batch` tool:
+
+1. **Plan.** The tool checks each request and works out the cost. It sends nothing.
+2. **Approve.** Claude shows you the number of requests, the model, the highest cost and the data that will leave your machine.
+3. **Submit.** The tool needs a cost limit, and refuses a batch that could cost more. It also leaves a receipt next to the file, so a repeated command does not pay twice.
+4. **Collect.** The tool lists each request that failed, expired, was refused or was cut off. A batch with gaps does not count as complete.
+
+This is the real output for 1,000 short test prompts to Haiku 5.5, with a limit set too low on purpose:
+
+```
+mal-batch submit requests.jsonl --max-cost-usd 0.10
+  requests=1000 claude-haiku-5-5=1000
+  estimate=US$0.1605 ceiling=US$0.2315
+  not submitted: the ceiling is over --max-cost-usd 0.1
+```
+
+Batches need uv and a Claude API sign-in: run `ant auth login`, or set `ANTHROPIC_API_KEY`.
 
 ## What the hooks do
 
@@ -162,9 +218,46 @@ The hooks and tools send nothing over the network, with one exception: `mal-batc
 
 If you uninstall the plugin, Claude Code deletes that folder. Add `--keep-data` to keep your lessons.
 
+## Results
+
+We ran the plugin's evals on 2026-12-18 with Sonnet 5.5. Each one starts Claude Code in a small test project and grades what it did.
+
+### What changed between 1.0.0 and 1.0.1
+
+The first evals found two faults in version 1.0.0. Claude did not load the skill for a natural request, and it skipped the final review. Version 1.0.1 fixes both.
+
+| Measure | 1.0.0 | 1.0.1 |
+|---|---|---|
+| Loads the skill for "fix these two bugs, one agent each" | 0 of 4 runs | **3 of 3** |
+| Runs a fresh review before it reports two fixes as done | 0 of 6 runs | **3 of 3** |
+| Loads the skill for a request to plan parallel work | 1 of 1 | 3 of 3 |
+| Stays off for a small task | 1 of 1 | 3 of 3 |
+| Stays off for a one-line fault | not measured | 3 of 3 |
+
+### What the loop adds to the same job
+
+The job has two bugs in two modules, and the plugin was installed in every run. The prompt was the same, except that the runs with the skill asked for it by name.
+
+| | Skill not loaded | Skill 1.0.0 | Skill 1.0.1 |
+|---|---|---|---|
+| Runs | 4 | 6 | 3 |
+| Both bugs fixed, and the main session saw the tests pass | 4 of 4 | 6 of 6 | 3 of 3 |
+| Fresh agent reviewed the result | 0 of 4 | 0 of 6 | **3 of 3** |
+| Average cost of a run, without the graders | $0.28 | $0.31 | $0.39 |
+
+A separate case has a fault with an unknown cause. Version 1.0.0 fixed it, reran the tests and got a fresh review in 7 of 7 runs.
+
+### How to read these numbers
+
+Sonnet fixed these small bugs without the loop too. The evals therefore do not show that the plugin fixes more bugs. In these tests, version 1.0.1 started when it should, stayed off when it should, and got a second opinion each time. On this job, that cost about 11 cents more than the runs without the skill.
+
+That trade makes sense when a wrong "done" is expensive, such as a migration, a security fix or a long run that nobody watches. For a quick fix, use one session.
+
+The samples are small, and there is no test yet on a large codebase. The three full runs of 1.0.1 came before a last edit to the skill's description, which decides when the skill loads. We repeated the loading tests after that edit, but not the full runs. You can [run the evals yourself](CONTRIBUTING.md#run-the-checks). They call a real model and cost money.
+
 ## Cost
 
-Several agents use several times the tokens of one session. These habits keep the cost down:
+Several agents use more tokens than one session. In [Anthropic's own data](https://www.anthropic.com/engineering/multi-agent-research-system), multi-agent systems used about 15 times the tokens of a chat, and single agents used about 4 times. Your number depends on the job. These habits keep the cost down:
 
 - Use the loop for work where a wrong result costs more than the extra tokens.
 - Run `/multi-agent-loop:setup small` for routine work. It lowers the effort of each role by one step.
@@ -174,7 +267,6 @@ Several agents use several times the tokens of one session. These habits keep th
 
 - **The secret guard reads command text.** It catches accidents. It cannot see inside `python -c` or a remote shell, and it does not stop a person who wants to bypass it. The [notes on secrets](plugins/multi-agent-loop/skills/multi-agent-loop/references/secrets.md) list what it misses.
 - **A check proves only what it tests.** A weak done check gives you a weak guarantee. The review step exists for this reason.
-- **The evals are small.** We ran two cases on 2026-12-18 with Sonnet 5.5, three times each. One has two bugs, and the other has a fault with an unknown cause. All six runs passed, but both cases use tiny test projects.
 - **The gates have no real-model eval yet.** Their tests use the real Claude Code CLI with a stub model, because the eval sandbox blocks the `mal-*` tools.
 
 ## Contribute
