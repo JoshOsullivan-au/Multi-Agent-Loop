@@ -32,4 +32,5 @@ Haiku 5.5 costs 0.50 / 2.50 when the prompt is over 100K tokens. All four have a
 
 - `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`: agents at the same time. The default is 64 from version 2.1.349, and 20 before that. Your machine usually sets a lower limit when workers build and test.
 - `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`: agents that start agents, up to 3 layers. The builder in this plugin cannot start agents.
+- `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`: gives Claude 5 models the task tools in a local session. Without it, the TaskCompleted gate has nothing to act on. Set it before Claude Code starts.
 - `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`: Claude Code's own limit on Stop hook blocks in a row, 8 by default. The gate here stops at 2.

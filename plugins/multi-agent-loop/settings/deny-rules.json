@@ -6,7 +6,10 @@
       "Read(~/.ssh/**)",
       "Bash(cat .env)",
       "Bash(cat .env.*)",
-      "Bash(cat ~/.ssh/*)"
+      "Bash(cat ~/.ssh/*)",
+      "Bash(git reset --hard *)",
+      "Bash(git push -f *)",
+      "Bash(git push *--force*)"
     ]
   }
 }

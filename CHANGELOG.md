@@ -2,6 +2,23 @@
 
 Dates are YYYY-MM-DD. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.1.0 - 2026-12-19
+
+### Added
+
+- `references/unattended.md`: how to prepare a run that works for hours without a human. It covers instructions, safety, proof, pull requests and what to hand over next. It is based on the talk [Rethinking Claude Code Best Practices](https://www.youtube.com/watch?v=vlfCjWuv4es) by Lydia Hallie, checked against the Claude Code docs.
+- The example deny rules now also stop `git reset --hard` and a forced push.
+
+### Changed
+
+- A done check must tell the goal apart from a wrong result that looks finished.
+- Briefs state rules plainly and leave out what the worker can see in the code.
+
+### Known limits
+
+- The TaskCompleted gate needs Claude Code's task tools. Claude 5 models do not have them by default in a local session. Start Claude Code with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` to use the gate. The skill, the model notes and the README now say this.
+- The evals were not repeated for this version.
+
 ## 1.0.1 - 2026-12-19
 
 ### Added

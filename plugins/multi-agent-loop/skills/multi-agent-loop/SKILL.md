@@ -20,7 +20,7 @@ Bash commands do not get these variables. Where a command below says `<store>` o
 ## The loop
 
 1. **Open the run.** Follow the `multi-agent-loop:start` skill: read the matching lessons, then `mal-run start <store> <session>`.
-2. **Fix the target.** Write the goal, what is out of scope, and the done check: one command that exits 0 only when the goal is met. `multi-agent-loop:verify` writes it and proves that it fails first.
+2. **Fix the target.** Write the goal, what is out of scope, and the done check: one command that exits 0 only when the goal is met. `multi-agent-loop:verify` writes it and proves that it fails first. If the run will go on for hours or without a human, read [references/unattended.md](references/unattended.md) now.
 3. **Split.** Give each task its own files and its own check. If two tasks need the same file, join them or run them in order. When tasks share types or an interface, one task writes that contract first and the others start after it is frozen.
 4. **Brief.** A worker sees only its brief and the project's CLAUDE.md. Use [references/brief.md](references/brief.md). Put the base commit in every brief that uses a worktree.
 5. **Start the workers** together, with the model and effort from `mal-roles <store>`. Workers run in the background, and you get a message when each one ends. You may end your turn to wait: the Stop gate lets a session stop while agents are running. Do not poll.
@@ -55,6 +55,7 @@ Stop when the check passes on your own run and the review has no high finding le
 ## What makes a check trustworthy
 
 - It has failed at least once, on the fault it is for.
+- It tells the goal apart from a wrong result that looks finished. Name two or three of those before you write it.
 - It fails on empty input, on a scan that could not run, and on a skipped test.
 - It covers a hang, an empty value, a missing dependency and what is left behind (processes, temporary files), not only the good path.
 - It takes its expected values from the spec, not from the code's current output.
@@ -79,6 +80,8 @@ These hooks act only while a run is open in this session:
 | TaskCompleted | The check recorded for that task exits 0 | 3 blocks for each task |
 | SubagentStop | A builder or reviewer report ends with `exit=<n>` or `blocked: <reason>` | 2 blocks for each agent |
 
+The TaskCompleted gate needs Claude Code's task tools. Claude 5 models do not have them by default in a local session. If you have no TaskCreate tool, the gate never runs, so rerun each task's check yourself, as in step 6.
+
 When a gate stops blocking, the problem is still there: tell the human. The secret guard works in every session. When it blocks a command, use the safe form that it names; do not rewrite the command to get around it.
 
 ## References
@@ -86,4 +89,5 @@ When a gate stops blocking, the problem is still there: tell the human. The secr
 - [references/brief.md](references/brief.md): the worker brief, and how to isolate workers
 - [references/models.md](references/models.md): models, effort, prices and settings
 - [references/secrets.md](references/secrets.md): secrets in a run
+- [references/unattended.md](references/unattended.md): a run that works for hours without a human
 - [references/example.md](references/example.md): one run from start to end

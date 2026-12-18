@@ -13,6 +13,7 @@ Report: what changed, the output of the check, what is not verified, Lesson: lin
 ```
 
 - The done check in the brief is the whole bar. If you want more, put it in the check.
+- State facts and limits plainly. Leave out what the worker can see in the code, and do not use capitals for emphasis.
 - Give the result, not the steps. Give steps only where the order matters.
 - Name what you already ruled out, so that the worker does not repeat it. Do not give your guess as a fact: an agent tends to confirm what it is told.
 - Start a fresh worker for each round of fixes on a new problem. Continue the same worker, with SendMessage, only when its context is the point.

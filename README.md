@@ -6,7 +6,7 @@ A [Claude Code](https://code.claude.com/docs) plugin that gives one goal to seve
 
 The picture shows how it works. The conductor is the orchestrator: it plans the work and gives each robot one task. The owl is a reviewer who did not build the part. The cracked gear goes back to the worker who made it. The dog guards your secrets.
 
-[Uses](#what-you-can-run) · [Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Hooks](#what-the-hooks-do) · [Results](#results) · [Tokens](#tokens-and-long-runs) · [Batches](#batch-processing) · [Limits](#known-limits)
+[Uses](#what-you-can-run) · [Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Hooks](#what-the-hooks-do) · [Long runs](#let-a-run-work-alone) · [Results](#results) · [Tokens](#tokens-and-long-runs) · [Batches](#batch-processing) · [Limits](#known-limits)
 
 ## The problem it solves
 
@@ -100,10 +100,7 @@ Stay in one session when the parts depend on each other, or when a few tool call
 
 ## How a run works
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/how-a-run-works-dark.svg">
-  <img src="assets/how-a-run-works-light.svg" width="100%" alt="Workflow map with six steps: set the target, split the work, build in parallel, rerun the check, fresh review, close. A failed check returns to the builders. A proven finding returns to step 1 as a new check. Lessons go to the next run.">
-</picture>
+<img src="assets/how-a-run-works.webp" width="100%" alt="Cartoon workflow map with six steps. The orchestrator sets the target and splits the work. Builders A, B and C build. The orchestrator reruns the check, an owl reviews the result, and the orchestrator closes the run. A failed check returns to the builders. A proven finding returns to step 1 as a new check. Lessons go to the next run.">
 
 1. **Set the target.** Write the goal, the limits and the done check. Run the check and see it fail.
 2. **Split the work.** Each task gets its own files and its own check. Two tasks that need the same file become one task, or they run in order.
@@ -167,9 +164,34 @@ A prompt is a request, and a model can ignore it. A hook is code that Claude Cod
 | Task complete | The check recorded for that task passes | 3 blocks for each task |
 | Agent report | A builder or reviewer gives an exit code, or says what blocks it | 2 blocks for each agent |
 
+The task gate needs Claude Code's task tools, and Claude 5 models [do not have them by default](https://code.claude.com/docs/en/tools-reference#task-tool-availability) in a local session. To use this gate, start Claude Code with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude`. The other two gates work without it.
+
 Each gate has a block limit, so it cannot trap your session. When a gate reaches its limit, it warns that the problem is still there.
 
 Open `/plugin` and select this plugin to change its two options. You can set the secret guard to off, or change the 90-second time limit of the done check.
+
+## Let a run work alone
+
+In [Rethinking Claude Code Best Practices](https://www.youtube.com/watch?v=vlfCjWuv4es) (17 minutes), Lydia Hallie of the Claude Code team explains how to leave Claude to work for hours. Her main point is that each job you stop doing must move to the model, the harness or the environment.
+
+The table shows the jobs from the talk, and what this plugin does about each one.
+
+| Job you used to do | What takes it over | What the plugin adds |
+|---|---|---|
+| Steer each step | A stronger model, with short and plain instructions | Briefs that hold only what the worker cannot see |
+| Approve commands | Auto mode | Nothing. You choose the permission mode |
+| Say no to dangerous commands | Deny rules | A secret guard, and [example deny rules](plugins/multi-agent-loop/settings/deny-rules.json) to copy |
+| Limit what a command can reach | The sandbox, or a cloud session | Nothing. You set these up in Claude Code |
+| Check the result | Tests, hooks and CI | A done check, reruns, a fresh review and gates |
+| Start and follow each session | An orchestrator | The loop, with a strong model to judge and another to build |
+
+Three ideas from the talk help most before a long run:
+
+1. **Ask if you can take it back.** Code can be reverted. Lost work and a leaked key cannot, so they need a rule and not a reminder. In an Anthropic study that the talk cites, people caught about 14% of dangerous commands. Auto mode blocked 89%, so about one in ten still passed.
+2. **Name the wrong results that look right.** A sign-in change can pass a quick test and still sign out every user. Write the check for that case first.
+3. **See where the run waits for you.** That is the next job to hand over.
+
+The plugin's [guide to unattended runs](plugins/multi-agent-loop/skills/multi-agent-loop/references/unattended.md) has the full list. Claude reads it before a long run.
 
 ## Your data
 
@@ -315,4 +337,4 @@ Found a command that the guard should block, or a gate that blocked you by mista
 
 ## Credits and license
 
-[MIT](LICENSE). The arena, swarm and interrogate patterns, and several other ideas, are adapted from [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan. [NOTICE](NOTICE) has the details.
+[MIT](LICENSE). The arena, swarm and interrogate patterns, and several other ideas, are adapted from [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan. [NOTICE](NOTICE) has the details. The advice on unattended runs is based on a [talk by Lydia Hallie](https://www.youtube.com/watch?v=vlfCjWuv4es), published by AI Engineer. Neither Anthropic nor the speaker has reviewed or endorsed this plugin.

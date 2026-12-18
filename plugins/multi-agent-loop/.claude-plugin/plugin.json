@@ -1,7 +1,7 @@
 {
   "name": "multi-agent-loop",
   "displayName": "Multi-Agent Loop",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Run several Claude agents on one goal and prove the result: a done check that fails first, independent reruns, fresh review, and lessons that carry over to the next run.",
   "author": { "name": "JoshOsullivan-au", "url": "https://github.com/JoshOsullivan-au" },
   "homepage": "https://github.com/JoshOsullivan-au/multi-agent-loop",
