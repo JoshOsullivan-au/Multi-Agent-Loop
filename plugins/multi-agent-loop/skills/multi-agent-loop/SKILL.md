@@ -1,6 +1,6 @@
 ---
 name: multi-agent-loop
-description: Runs several agents on one goal and proves the result with a done check, independent reruns and a fresh review. Load it before you start two or more agents for one request (for example one agent per module or file). Also use it when a hard fault needs a fix-and-verify loop, or when a long run must go on without a human. Not for a task that a few tool calls finish.
+description: Runs several agents on one goal and proves the result with a done check, independent reruns and a fresh review. Use when work splits into two or more independent tasks, also when you only plan the run. Load it before you start two or more agents for one request (for example one agent per module or file). Also use it when a hard fault needs a fix-and-verify loop, or when a long run must go on without a human. Not for a task that a few tool calls finish.
 ---
 
 # Multi-Agent Loop
