@@ -90,6 +90,7 @@ The models you can use depend on your plan and your Codex version. Type `/model`
 These parts differ from Claude Code:
 
 - Skills start with `$`, as in `$multi-agent-loop:start`.
+- With many skills installed, Codex can leave this one out of the list that the model sees. Type `$multi-agent-loop:multi-agent-loop` to start the loop by name.
 - Codex has no event for a completed task, so the task gate doesn't run. The other two gates and the secret guard do.
 - The review panel workflow is only in Claude Code. `$multi-agent-loop:interrogate` does the same kind of review.
 - Batches still go to the Claude API.
@@ -366,7 +367,7 @@ Batches need uv and a Claude API sign-in: run `ant auth login`, or set `ANTHROPI
 
 - **The secret guard reads command text.** It catches accidents. It can't see inside `python -c` or a remote shell, and it won't stop a person who wants to get around it. The [notes on secrets](plugins/multi-agent-loop/skills/multi-agent-loop/references/secrets.md) list what it misses.
 - **A check covers what it tests.** The review step looks for the rest.
-- **Codex support is new.** The results above are from Claude Code. The Codex tests use the real Codex CLI, versions 0.164.0 and 0.179.0, with a stub model.
+- **Codex support is new.** The results above are from Claude Code. The automatic Codex tests use the real Codex CLI, versions 0.164.0 and 0.179.0, with a stub model. We also ran it by hand with OpenAI models on 0.179.0. GPT-6.3 Astra led GPT-6.2 Sol builders and a reviewer through a small three-part project, the secret guard blocked a read of a `.env` file, and the Stop gate held a session until its check passed. No eval has compared it with a plain Codex session yet.
 - **The gates have no real-model eval yet.** Their tests use the real Claude Code CLI with a stub model, because the eval sandbox blocks the `mal-*` tools.
 
 ## Contribute

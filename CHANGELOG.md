@@ -16,7 +16,8 @@ Dates are YYYY-MM-DD. Versions follow [Semantic Versioning](https://semver.org/)
 
 - Codex has no TaskCompleted event, so the task gate does not run there.
 - The plugin has no root `plugin.json`, the newer manifest location. Codex 0.164.0 does not load the hooks of a plugin that has one.
-- The Codex tests use the real Codex CLI with a stub model. No eval has run with an OpenAI model yet.
+- The automatic Codex tests use the real Codex CLI with a stub model. The loop, the secret guard and the Stop gate also ran by hand with GPT-6.3 Astra and GPT-6.2 Sol. No eval has run with an OpenAI model yet.
+- Codex 0.179.0 asks for a new hook review after each update of the plugin.
 
 ## 1.2.0 - 2026-12-19
 
