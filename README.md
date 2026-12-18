@@ -213,40 +213,38 @@ If you uninstall the plugin, Claude Code deletes that folder. Add `--keep-data` 
 
 ## Results
 
-We ran the plugin's evals on 2026-12-18 with Sonnet 5.5. Each one starts Claude Code in a small test project and grades what it did.
+We measured the loop on 2026-12-18 with Sonnet 5.5. Each test starts Claude Code in a small project and grades what it did.
 
-### What changed between 1.0.0 and 1.0.1
+### The same job, with and without the loop
 
-The first evals found two faults in version 1.0.0. Claude did not load the skill for a natural request, and it skipped the final review. Version 1.0.1 fixes both.
+The job is to fix two faults in two modules, with a separate agent for each, and to prove the result.
 
-| Measure | 1.0.0 | 1.0.1 |
+| | Without the loop | With the loop |
 |---|---|---|
-| Loads the skill for "fix these two bugs, one agent each" | 0 of 4 runs | **3 of 3** |
-| Runs a fresh review before it reports two fixes as done | 0 of 6 runs | **3 of 3** |
-| Loads the skill for a request to plan parallel work | 1 of 1 | 3 of 3 |
-| Stays off for a small task | 1 of 1 | 3 of 3 |
-| Stays off for a one-line fault | not measured | 3 of 3 |
+| Runs | 4 | 3 |
+| Job finished, and the main session saw the tests pass | 4 of 4 | 3 of 3 |
+| A fresh agent reviewed the result before "done" | 0 of 4 | **3 of 3** |
+| Average cost of a run | $0.28 | $0.39 |
+| Average time of a run | 35 seconds | 78 seconds |
 
-### What the loop adds to the same job
+### Does it start at the right time?
 
-The job has two bugs in two modules, and the plugin was installed in every run. The prompt was the same, except that the runs with the skill asked for it by name.
+| Request | Expected | Score |
+|---|---|---|
+| Two separate fixes, one agent each | Starts | 3 of 3 |
+| A plan for parallel work | Starts | 3 of 3 |
+| A small task | Stays off | 3 of 3 |
+| A one-line fault | Stays off | 3 of 3 |
 
-| | Skill not loaded | Skill 1.0.0 | Skill 1.0.1 |
-|---|---|---|---|
-| Runs | 4 | 6 | 3 |
-| Both bugs fixed, and the main session saw the tests pass | 4 of 4 | 6 of 6 | 3 of 3 |
-| Fresh agent reviewed the result | 0 of 4 | 0 of 6 | **3 of 3** |
-| Average cost of a run, without the graders | $0.28 | $0.31 | $0.39 |
+### What this tells you
 
-A separate case has a fault with an unknown cause. Version 1.0.0 fixed it, reran the tests and got a fresh review in 7 of 7 runs.
-
-### How to read these numbers
-
-Sonnet fixed these small bugs without the loop too. The evals therefore do not show that the plugin fixes more bugs. In these tests, version 1.0.1 started when it should, stayed off when it should, and got a second opinion each time. On this job, that cost about 11 cents more than the runs without the skill.
+On a small job, Claude reached the right result with or without the loop. The loop added an independent review each time, for about 11 cents and 43 seconds more. It also stayed off when the job was too small to need it.
 
 That trade makes sense when a wrong "done" is expensive, such as a migration, a security fix or a long run that nobody watches. For a quick fix, use one session.
 
-The samples are small, and there is no test yet on a large codebase. The three full runs of 1.0.1 came before a last edit to the skill's description, which decides when the skill loads. We repeated the loading tests after that edit, but not the full runs. You can [run the evals yourself](CONTRIBUTING.md#run-the-checks). They call a real model and cost money.
+These are small samples on small projects. They do not show that the loop fixes more faults, and there is no benchmark yet on a large codebase. Two details matter when you compare the columns. The runs with the loop asked for the skill by name. They also came before a last edit to the text that decides when the skill starts. The times include the graders, and the costs do not.
+
+You can [run the evals yourself](CONTRIBUTING.md#run-the-checks). They call a real model and cost money.
 
 ## Tokens and long runs
 
