@@ -2,6 +2,22 @@
 
 Dates are YYYY-MM-DD. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.0.1 - 2026-12-19
+
+### Added
+
+- Full-loop evals: `loop-two-fixes` (two independent bugs, one builder each) and `fix-loop-unknown-cause` (one fault with an unnamed cause). They grade the work on a real model: a green suite run by the main session, a required fresh reviewer, the final fix, and unchanged test and data files.
+- Trigger evals with natural prompts: `fires-on-two-fixes` (the skill must start) and `quiet-on-one-line-fault` (the skill must not start).
+
+### Changed
+
+- The skill now starts when work splits into two or more independent tasks, also when only the run is planned, and before two or more agents start for one request. Before, it did not start in 0 of 4 runs of `fires-on-two-fixes`.
+- Step 8 makes the fresh review required, also when every check is green. Before, the main loop skipped the reviewer in 6 of 6 runs.
+
+### Known limits
+
+- The `mal-*` tools and the gates are tested with the real CLI and a stub model, not with a real model. The eval sandbox blocks the `mal-*` tools, so the evals do not open a run.
+
 ## 1.0.0 - 2026-12-18
 
 First public release. It replaces a private 0.1 version that was tied to one person's setup.
