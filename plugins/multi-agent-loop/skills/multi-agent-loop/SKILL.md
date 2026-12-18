@@ -1,13 +1,13 @@
 ---
 name: multi-agent-loop
-description: Runs several agents on one goal and proves the result with a done check, independent reruns and a fresh review. Use when work splits into two or more independent tasks, also when you only plan the run. Load it before you start two or more agents for one request (for example one agent per module or file). Also use it when a hard fault needs a fix-and-verify loop, or when a long run must go on without a human. Not for a task that a few tool calls finish.
+description: Runs several agents on one goal and proves the result with a done check, independent reruns and a fresh review. Use when work splits into two or more independent tasks, or into several stages that agents do in order, also when you only plan the run. Load it before you start two or more agents for one request (for example one agent per module or file). Also use it when a hard fault needs a fix-and-verify loop, or when a long run must go on without a human. Not for a task that a few tool calls finish.
 ---
 
 # Multi-Agent Loop
 
 A run has one orchestrator (this session, or the `multi-agent-loop:orchestrator` agent), workers that each own one task, and a check that decides when the work is done. A report is a claim. Only a check that the orchestrator ran itself is evidence.
 
-Each extra agent costs tokens and loses context in the handover. Use one session when the parts depend on each other, or when you could finish in a few tool calls.
+Each extra agent costs tokens and loses context in the handover. Use the loop when a goal has several steps and at least some of them can go to separate agents, side by side or in order. Use one session when each step needs the full context of the one before, or when you could finish in a few tool calls.
 
 | | |
 |---|---|
@@ -21,11 +21,11 @@ Bash commands do not get these variables. Where a command below says `<store>` o
 
 1. **Open the run.** Follow the `multi-agent-loop:start` skill: read the matching lessons, then `mal-run start <store> <session>`.
 2. **Fix the target.** Write the goal, what is out of scope, and the done check: one command that exits 0 only when the goal is met. `multi-agent-loop:verify` writes it and proves that it fails first. If the run will go on for hours or without a human, read [references/unattended.md](references/unattended.md) now.
-3. **Split.** Give each task its own files and its own check. If two tasks need the same file, join them or run them in order. When tasks share types or an interface, one task writes that contract first and the others start after it is frozen.
+3. **Split.** Give each task its own files and its own check. If two tasks need the same file, join them or run them in order. When tasks share types or an interface, one task writes that contract first and the others start after it is frozen. When stages follow each other, the check of one stage must pass before the next stage starts, and the next brief names the files that the stage left.
 4. **Brief.** A worker sees only its brief and the project's CLAUDE.md. Use [references/brief.md](references/brief.md). Put the base commit in every brief that uses a worktree.
-5. **Start the workers** together, with the model and effort from `mal-roles <store>`. Workers run in the background, and you get a message when each one ends. You may end your turn to wait: the Stop gate lets a session stop while agents are running. Do not poll.
+5. **Start the workers** of a stage together, with the model and effort from `mal-roles <store>`. Workers run in the background, and you get a message when each one ends. You may end your turn to wait: the Stop gate lets a session stop while agents are running. Do not poll.
 6. **Judge each report.** Rerun the task's check: `mal-rerun --claim <n> -- <check>`. On `MISMATCH`, or any exit other than 0, send the task back with the output. After three returns on the same check, stop and ask the human.
-7. **Join.** Merge the work, then run the whole check on the result. Passing parts do not prove the join.
+7. **Join.** Merge the work of the stage. If another stage follows, run this stage's check on the merged work, then go back to step 4. After the last stage, run the whole check on the result. Passing parts do not prove the join.
 8. **Review. Do not skip this step, also when every check is green.** After the join check passes, start a fresh `multi-agent-loop:reviewer` on the joined change, and report the work as done only after its report. A green check proves only what it tests. Each finding that you can reproduce becomes a new check that fails first, then a fix. Review again after a fix to a guard, a parser or anything that handles secrets or money.
 9. **Close.** Record the lessons (`multi-agent-loop:learn`), then close with `multi-agent-loop:end`.
 

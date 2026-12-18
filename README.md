@@ -2,7 +2,7 @@
 
 ![Vintage cartoon workshop: a conductor directs three robot workers along a looping conveyor belt, an owl inspector approves one gear, a cracked gear returns to a worker, and a guard dog sits on a locked safe](assets/readme-hero.webp)
 
-A [Claude Code](https://code.claude.com/docs) plugin that gives one goal to several agents and proves the result before it calls the work done. Use it to build, debug, migrate, research, write or audit.
+A [Claude Code](https://code.claude.com/docs) plugin for multi-step, multi-agent work. It gives one goal to several agents and proves the result before it calls the work done. Use it to build, debug, migrate, research, write or audit.
 
 The picture shows how it works. The conductor is the orchestrator: it plans the work and gives each robot one task. The owl is a reviewer who did not build the part. The cracked gear goes back to the worker who made it. The dog guards your secrets.
 
@@ -28,7 +28,12 @@ This plugin treats each report as a claim and asks for evidence:
 
 ## What you can run
 
-The loop runs on any task that can be checked. It is not tied to one kind of work, and the task does not have to be code. You need a goal, parts that can be done separately or a fault that is hard to find, and a way to tell that the result is right.
+The loop is made for goals that take several steps and more than one agent. The steps can run in two ways, and one run can use both:
+
+- **Side by side.** Three agents each move one module to a new library.
+- **In order.** One agent settles a schema. The next one builds the writer on it, and the last one converts the old files. Each stage must pass its check before the next one starts.
+
+The work does not have to be code. You need a goal, steps that separate agents can own, and a way to tell that the result is right. The loop also helps with a single fault that is hard to find.
 
 | Work | Example | What proves it |
 |---|---|---|
@@ -96,7 +101,7 @@ The hang is gone, but the fix left a process behind. The task goes back to the b
 
 ### When to use one agent
 
-Stay in one session when the parts depend on each other, or when a few tool calls can finish the job. Each extra agent costs tokens and loses some context in the handover. The skill tells Claude the same thing.
+Stay in one session when each step needs the full context of the step before, or when a few tool calls can finish the job. Each extra agent costs tokens and loses some context in the handover. The skill tells Claude the same thing.
 
 ## How a run works
 
@@ -104,7 +109,7 @@ Stay in one session when the parts depend on each other, or when a few tool call
 
 1. **Set the target.** Write the goal, the limits and the done check. Run the check and see it fail.
 2. **Split the work.** Each task gets its own files and its own check. Two tasks that need the same file become one task, or they run in order.
-3. **Build.** The workers start together. Each one sees only its brief and the project's `CLAUDE.md`.
+3. **Build.** The workers of a stage start together. Each worker sees only its brief and the project's `CLAUDE.md`. The next stage starts when the check of this stage passes.
 4. **Rerun.** The orchestrator repeats each check. After three failed returns on the same check, it stops and asks you.
 5. **Join and review.** The whole check runs on the merged work, because parts that pass alone can fail together. Then a fresh reviewer looks for what the check missed.
 6. **Close.** A finding that can be reproduced becomes a new check, and the loop starts again. When no serious finding is left, the run records what it learned and closes.
@@ -221,12 +226,18 @@ The job is to fix two faults in two modules, with a separate agent for each, and
 
 ### Does it start at the right time?
 
+We measured this on 2026-12-19 with version 1.2.0 and Sonnet 5.5.
+
 | Request | Expected | Score |
 |---|---|---|
 | Two separate fixes, one agent each | Starts | 3 of 3 |
-| A plan for parallel work | Starts | 3 of 3 |
-| A small task | Stays off | 3 of 3 |
+| A plan for tasks side by side | Starts | 7 of 8 |
+| A plan for stages in order | Starts | 8 of 8 |
+| A small question | Stays off | 4 of 4 |
+| A short chain of small edits | Stays off | 4 of 4 |
 | A one-line fault | Stays off | 3 of 3 |
+
+To be sure that it starts, use `/multi-agent-loop:start`.
 
 ### What this tells you
 

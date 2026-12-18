@@ -6,7 +6,7 @@
     {
       "name": "multi-agent-loop",
       "source": "./plugins/multi-agent-loop",
-      "description": "Run several Claude agents on one goal and prove the result.",
+      "description": "Multi-step, multi-agent work for Claude Code: run several agents on one goal and prove the result.",
       "category": "development"
     }
   ]

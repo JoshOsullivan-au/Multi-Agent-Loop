@@ -2,6 +2,21 @@
 
 Dates are YYYY-MM-DD. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.2.0 - 2026-12-19
+
+### Added
+
+- Work in stages: the skill now says how to run steps that follow each other. The check of one stage must pass before the next stage starts.
+- Trigger evals: `fires-on-ordered-steps` (the skill must start) and `quiet-on-short-chain` (the skill must not start).
+
+### Changed
+
+- The skill, the README and the plugin description name multi-step, multi-agent work as the main use. Before, the skill told Claude to use one session whenever the parts depend on each other. Now this applies only when each step needs the full context of the one before.
+
+### Known limits
+
+- The trigger evals ran for this version. The full-loop evals did not, and no eval yet runs work in stages from start to end.
+
 ## 1.1.0 - 2026-12-19
 
 ### Added
