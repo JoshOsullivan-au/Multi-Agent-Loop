@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 464" width="800" height="464" role="img" aria-labelledby="how-a-run-works-dark-title how-a-run-works-dark-desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="how-a-run-works-dark-title">How a run works</title>
+<desc id="how-a-run-works-dark-desc">Set the target, split the work, build in parallel, rerun the check, get a fresh review and close. A failed check returns to the builders. A proven finding returns to the target as a new check. Lessons go to the next run.</desc>
+<defs>
+<marker id="how-a-run-works-dark-line" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#A8977F"/></marker>
+<marker id="how-a-run-works-dark-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#FF8A70"/></marker>
+</defs>
+<rect x="1" y="1" width="798" height="462" rx="10" fill="#1B1713" stroke="#53473A"/>
+<path d="M224 104H294" fill="none" stroke="#A8977F" stroke-width="2" marker-end="url(#how-a-run-works-dark-line)"/>
+<path d="M502 104H572" fill="none" stroke="#A8977F" stroke-width="2" marker-end="url(#how-a-run-works-dark-line)"/>
+<path d="M724 172V288" fill="none" stroke="#A8977F" stroke-width="2" marker-end="url(#how-a-run-works-dark-line)"/>
+<path d="M632 292V176" fill="none" stroke="#FF8A70" stroke-width="2" marker-end="url(#how-a-run-works-dark-red)"/>
+<path d="M576 360H506" fill="none" stroke="#A8977F" stroke-width="2" marker-end="url(#how-a-run-works-dark-line)"/>
+<path d="M298 360H228" fill="none" stroke="#A8977F" stroke-width="2" marker-end="url(#how-a-run-works-dark-line)"/>
+<path d="M400 292V240Q400 232 392 232H176Q168 232 168 224V176" fill="none" stroke="#FF8A70" stroke-width="2" marker-end="url(#how-a-run-works-dark-red)"/>
+<path d="M76 292V176" fill="none" stroke="#A8977F" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#how-a-run-works-dark-line)"/>
+<text x="736" y="236" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">claim</text>
+<text x="620" y="236" font-size="14" font-weight="600" fill="#FF8A70" text-anchor="end">fails</text>
+<text x="539" y="348" font-size="14" font-weight="600" fill="#93CE9B" text-anchor="middle">passes</text>
+<text x="261" y="348" font-size="14" font-weight="600" fill="#93CE9B" text-anchor="middle">clean</text>
+<text x="184" y="220" font-size="14" font-weight="600" fill="#FF8A70" text-anchor="start">proven finding = new check</text>
+<text x="88" y="264" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">lessons</text>
+<rect x="20" y="36" width="204" height="136" rx="8" fill="#27211B" stroke="#EDB84F" stroke-width="1.5"/>
+<circle cx="48" cy="64" r="12" fill="#EDB84F"/>
+<text x="48" y="69" font-size="14" font-weight="700" fill="#27211B" text-anchor="middle">1</text>
+<text x="68" y="69" font-size="12" font-weight="700" fill="#EDB84F" text-anchor="start">ORCHESTRATOR</text>
+<text x="36" y="104" font-size="19" font-weight="700" fill="#F6EBD6" text-anchor="start">Set the target</text>
+<text x="36" y="130" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">Write the done check.</text>
+<text x="36" y="150" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">It must fail first.</text>
+<rect x="298" y="36" width="204" height="136" rx="8" fill="#27211B" stroke="#EDB84F" stroke-width="1.5"/>
+<circle cx="326" cy="64" r="12" fill="#EDB84F"/>
+<text x="326" y="69" font-size="14" font-weight="700" fill="#27211B" text-anchor="middle">2</text>
+<text x="346" y="69" font-size="12" font-weight="700" fill="#EDB84F" text-anchor="start">ORCHESTRATOR</text>
+<text x="314" y="104" font-size="19" font-weight="700" fill="#F6EBD6" text-anchor="start">Split the work</text>
+<text x="314" y="130" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">Each task gets its own</text>
+<text x="314" y="150" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">files and its own check.</text>
+<rect x="576" y="36" width="204" height="136" rx="8" fill="#27211B" stroke="#7CC7C6" stroke-width="1.5"/>
+<circle cx="604" cy="64" r="12" fill="#7CC7C6"/>
+<text x="604" y="69" font-size="14" font-weight="700" fill="#27211B" text-anchor="middle">3</text>
+<text x="624" y="69" font-size="12" font-weight="700" fill="#7CC7C6" text-anchor="start">BUILDERS</text>
+<text x="592" y="104" font-size="19" font-weight="700" fill="#F6EBD6" text-anchor="start">Build</text>
+<rect x="592" y="120" width="52" height="32" rx="6" fill="#1F3433" stroke="#7CC7C6"/>
+<text x="618" y="141" font-size="14" font-weight="700" fill="#7CC7C6" text-anchor="middle">A</text>
+<rect x="652" y="120" width="52" height="32" rx="6" fill="#1F3433" stroke="#7CC7C6"/>
+<text x="678" y="141" font-size="14" font-weight="700" fill="#7CC7C6" text-anchor="middle">B</text>
+<rect x="712" y="120" width="52" height="32" rx="6" fill="#1F3433" stroke="#7CC7C6"/>
+<text x="738" y="141" font-size="14" font-weight="700" fill="#7CC7C6" text-anchor="middle">C</text>
+<rect x="576" y="292" width="204" height="136" rx="8" fill="#27211B" stroke="#EDB84F" stroke-width="1.5"/>
+<circle cx="604" cy="320" r="12" fill="#EDB84F"/>
+<text x="604" y="325" font-size="14" font-weight="700" fill="#27211B" text-anchor="middle">4</text>
+<text x="624" y="325" font-size="12" font-weight="700" fill="#EDB84F" text-anchor="start">ORCHESTRATOR</text>
+<text x="592" y="360" font-size="19" font-weight="700" fill="#F6EBD6" text-anchor="start">Rerun the check</text>
+<text x="592" y="386" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">Run it again. Compare</text>
+<text x="592" y="406" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">it with the claim.</text>
+<rect x="298" y="292" width="204" height="136" rx="8" fill="#27211B" stroke="#93CE9B" stroke-width="1.5"/>
+<circle cx="326" cy="320" r="12" fill="#93CE9B"/>
+<text x="326" y="325" font-size="14" font-weight="700" fill="#27211B" text-anchor="middle">5</text>
+<text x="346" y="325" font-size="12" font-weight="700" fill="#93CE9B" text-anchor="start">REVIEWER</text>
+<text x="314" y="360" font-size="19" font-weight="700" fill="#F6EBD6" text-anchor="start">Fresh review</text>
+<text x="314" y="386" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">A new agent looks for</text>
+<text x="314" y="406" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">what the check missed.</text>
+<rect x="20" y="292" width="204" height="136" rx="8" fill="#27211B" stroke="#EDB84F" stroke-width="1.5"/>
+<circle cx="48" cy="320" r="12" fill="#EDB84F"/>
+<text x="48" y="325" font-size="14" font-weight="700" fill="#27211B" text-anchor="middle">6</text>
+<text x="68" y="325" font-size="12" font-weight="700" fill="#EDB84F" text-anchor="start">ORCHESTRATOR</text>
+<text x="36" y="360" font-size="19" font-weight="700" fill="#F6EBD6" text-anchor="start">Close</text>
+<text x="36" y="386" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">Save the lessons for</text>
+<text x="36" y="406" font-size="14" font-weight="400" fill="#CBBBA3" text-anchor="start">the next run.</text>
+</svg>

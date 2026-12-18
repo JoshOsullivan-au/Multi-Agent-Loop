@@ -6,7 +6,7 @@ A [Claude Code](https://code.claude.com/docs) plugin that gives one goal to seve
 
 The picture shows how it works. The conductor is the orchestrator: it plans the work and gives each robot one task. The owl is a reviewer who did not build the part. The cracked gear goes back to the worker who made it. The dog guards your secrets.
 
-[Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Batches](#batch-processing) · [Hooks](#what-the-hooks-do) · [Results](#results) · [Cost](#cost) · [Limits](#known-limits)
+[Install](#install) · [First run](#your-first-run) · [How it works](#how-a-run-works) · [Commands](#commands) · [Batches](#batch-processing) · [Hooks](#what-the-hooks-do) · [Results](#results) · [Tokens](#tokens-and-long-runs) · [Limits](#known-limits)
 
 ## The problem it solves
 
@@ -83,17 +83,10 @@ Stay in one session when the parts depend on each other, or when a few tool call
 
 ## How a run works
 
-```mermaid
-flowchart LR
-  A[Goal and done check] --> B[Check fails first]
-  B --> C[Split into tasks with separate files]
-  C --> D[Workers build]
-  D --> E{Orchestrator reruns the check}
-  E -- fails --> D
-  E -- passes --> F[Fresh review]
-  F -- proven finding --> B
-  F -- nothing high left --> G[Record lessons and close]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/how-a-run-works-dark.svg">
+  <img src="assets/how-a-run-works-light.svg" width="100%" alt="Workflow map with six steps: set the target, split the work, build in parallel, rerun the check, fresh review, close. A failed check returns to the builders. A proven finding returns to step 1 as a new check. Lessons go to the next run.">
+</picture>
 
 1. **Set the target.** Write the goal, the limits and the done check. Run the check and see it fail.
 2. **Split the work.** Each task gets its own files and its own check. Two tasks that need the same file become one task, or they run in order.
@@ -255,13 +248,43 @@ That trade makes sense when a wrong "done" is expensive, such as a migration, a 
 
 The samples are small, and there is no test yet on a large codebase. The three full runs of 1.0.1 came before a last edit to the skill's description, which decides when the skill loads. We repeated the loading tests after that edit, but not the full runs. You can [run the evals yourself](CONTRIBUTING.md#run-the-checks). They call a real model and cost money.
 
-## Cost
+## Tokens and long runs
 
-Several agents use more tokens than one session. In [Anthropic's own data](https://www.anthropic.com/engineering/multi-agent-research-system), multi-agent systems used about 15 times the tokens of a chat, and single agents used about 4 times. Your number depends on the job. These habits keep the cost down:
+Claude Code sends the whole conversation with each request, so a long session pays for its history again and again. [Prompt caching](https://code.claude.com/docs/en/prompt-caching) makes the repeated part cheaper, but it still counts. Several agents add their own conversations on top.
 
-- Use the loop for work where a wrong result costs more than the extra tokens.
-- Run `/multi-agent-loop:setup small` for routine work. It lowers the effort of each role by one step.
-- Send bulk prompts through a batch. A batch is billed to your Claude API account, not to a Claude subscription. `mal-batch` sends nothing until you give it a cost limit.
+In [Anthropic's own data](https://www.anthropic.com/engineering/multi-agent-research-system), single agents used about 4 times the tokens of a chat, and multi-agent systems used about 15 times. Your number depends on the job.
+
+### How the plugin keeps context small
+
+| Method | What it saves |
+|---|---|
+| Workers get a brief, not the conversation | Each worker starts with the goal, its files, its check and the lessons that match |
+| File reads stay with the worker | The main session gets the report, not each file that the worker opened |
+| The `lookup` agent runs on Haiku without `CLAUDE.md` | Searches cost little and fill no space in the main session |
+| Lessons are read by tag | Claude reads the rules that match the task, not the whole file |
+| Old lessons are merged | When more than 15 are active, or one repeats, the plugin plans a tidy-up |
+| Detail is in reference files | Claude opens the notes on models, secrets or briefs only when it needs them |
+| A failed gate returns 20 lines | Claude sees the end of the output, not the full log |
+| No polling | Claude gets a message when a worker ends, so it does not spend turns to ask |
+
+### What happens when Claude compacts
+
+When a session nears its context limit, Claude Code replaces the history with a summary. This is compaction. Detail can get lost, so the plugin keeps the important state on disk:
+
+- The open run, its done check and the decision log are files. A summary cannot change them.
+- After each compaction, a hook tells Claude that the run is open, names the done check and asks it to load the skill again.
+- The gates read the check from disk, so they still work when the summary forgets it.
+- `/multi-agent-loop:pause` writes a note with the goal, what is proven, what is only claimed and the next step. A new session can continue from that note with a clean context.
+
+Claude Code compacts by itself, and you do not need to do it by hand during a run. Between two unrelated jobs, use `/clear`. It costs nothing, while `/compact` must first read the whole conversation.
+
+### How to spend less
+
+- Use the loop where a wrong result costs more than the extra tokens.
+- Lower the effort before you change the model. `/multi-agent-loop:setup small` lowers each role by one step.
+- Compare the cost of a finished task, not of one request. A cheap worker that fails three times is not cheap.
+- Remember that each model has its own prompt cache. A mixed team does not share cached context.
+- Send bulk prompts through a [batch](#batch-processing). It is billed to your Claude API account, not to a Claude subscription.
 
 ## Known limits
 
