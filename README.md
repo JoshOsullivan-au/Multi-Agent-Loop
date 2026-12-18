@@ -74,7 +74,7 @@ codex plugin add multi-agent-loop@multi-agent-loop
 
 Then set it up once:
 
-1. Start Codex, open `/hooks`, and review and trust the plugin's hooks. Codex skips them until you do.
+1. Start Codex, open `/hooks`, and review and trust the plugin's hooks. Codex skips them until you do. After an update of the plugin, check `/hooks` again: Codex 0.179.0 asks for a new review each time.
 2. Start a new session and type `$multi-agent-loop:setup`. It writes the five agents to your Codex agents folder, because a Codex plugin can't bring its own.
 3. Start one more session. The agents are ready.
 
