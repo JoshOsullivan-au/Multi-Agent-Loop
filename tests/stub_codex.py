@@ -4,9 +4,10 @@ import json
 import sys
 import time
 from collections.abc import Iterator
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from itertools import count
 from pathlib import Path
+from socketserver import ThreadingTCPServer
 from typing import Any
 
 Item = dict[str, Any]
@@ -100,6 +101,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    Path(sys.argv[1]).write_text(str(server.server_port))
+    # Not HTTPServer: it looks up the host name at the start, which can take seconds on macOS.
+    server = ThreadingTCPServer(("127.0.0.1", 0), Handler)
+    Path(sys.argv[1]).write_text(str(server.server_address[1]))
     server.serve_forever()

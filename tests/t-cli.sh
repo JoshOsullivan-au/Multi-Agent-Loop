@@ -6,7 +6,7 @@ CLAUDE=$(command -v claude) || { echo "claude is not installed"; exit 77; }
 python3 "$REPO/tests/stub_model.py" "$WORK/port" >/dev/null 2>"$WORK/stub.err" &
 STUB=$!
 trap 'kill $STUB 2>/dev/null; wait $STUB 2>/dev/null; rm -rf "$WORK"' EXIT
-for _ in $(seq 50); do [ -s "$WORK/port" ] && break; sleep 0.1; done
+for _ in $(seq 200); do [ -s "$WORK/port" ] && break; sleep 0.1; done
 [ -s "$WORK/port" ] || { echo "no local port: $(tail -n 1 "$WORK/stub.err")"; exit 77; }
 
 mkdir -p "$WORK/config" "$WORK/project"

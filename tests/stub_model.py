@@ -2,8 +2,9 @@
 
 import json
 import sys
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from socketserver import ThreadingTCPServer
 from typing import Any
 
 Block = dict[str, Any]
@@ -92,6 +93,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    Path(sys.argv[1]).write_text(str(server.server_port))
+    # Not HTTPServer: it looks up the host name at the start, which can take seconds on macOS.
+    server = ThreadingTCPServer(("127.0.0.1", 0), Handler)
+    Path(sys.argv[1]).write_text(str(server.server_address[1]))
     server.serve_forever()

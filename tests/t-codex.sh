@@ -98,7 +98,7 @@ CODEX=$(command -v codex) || { [ "$FAILS" -eq 0 ] || finish; echo "codex is not 
 python3 "$REPO/tests/stub_codex.py" "$WORK/port" "$WORK/requests.jsonl" >/dev/null 2>"$WORK/stub.err" &
 STUB=$!
 trap 'kill $STUB 2>/dev/null; wait $STUB 2>/dev/null; rm -rf "$WORK"' EXIT
-for _ in $(seq 50); do [ -s "$WORK/port" ] && break; sleep 0.1; done
+for _ in $(seq 200); do [ -s "$WORK/port" ] && break; sleep 0.1; done
 [ -s "$WORK/port" ] || { [ "$FAILS" -eq 0 ] || finish; echo "no local port: $(tail -n 1 "$WORK/stub.err")"; exit 77; }
 
 mkdir -p "$WORK/home/.codex" "$WORK/project"
