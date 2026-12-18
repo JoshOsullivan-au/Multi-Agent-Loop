@@ -117,5 +117,6 @@ while IFS= read -r line; do
   run env PATH="$PLUGIN/bin:$PATH" bash -c "cd \"$WORK\" && $line"
   if [ "$RC" -ne 64 ] && [ "$RC" -ne 127 ]; then ok; else bad "documented command fails: $line" "$ERR"; fi
 done < <(grep -hoE '`mal-[a-z-]+ [^`]+`' "$PLUGIN"/skills/*/SKILL.md | tr -d '`')
+exists "the documented setup writes the agents in the test folder" "$CODEX_HOME/agents/multi-agent-loop-builder.toml"
 if [ "$count" -ge 15 ]; then ok; else bad "only $count documented commands were found"; fi
 finish

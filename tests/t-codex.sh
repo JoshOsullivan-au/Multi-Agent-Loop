@@ -2,7 +2,7 @@
 # Codex support. First the parts that need no Codex. Then the real Codex CLI installs the plugin
 # in a throwaway profile and runs its hooks, with a local stub as the model: no login, no cost.
 . "$(dirname "$0")/lib.sh"
-unset CODEX_HOME CODEX_THREAD_ID PLUGIN_ROOT PLUGIN_DATA
+unset CODEX_THREAD_ID PLUGIN_ROOT PLUGIN_DATA
 in_codex() { run env CODEX_THREAD_ID=t-1 /bin/bash "$PLUGIN/bin/$1" "${@:2}"; }
 
 # Roles: each tool gets its own models.

@@ -13,6 +13,7 @@ trap 'rm -rf "$WORK"' EXIT
 unset MAL_HOME MAL_CHECK_LIMIT CLAUDE_PLUGIN_DATA CLAUDE_PLUGIN_ROOT
 unset CLAUDE_PLUGIN_OPTION_SECRET_GUARD CLAUDE_PLUGIN_OPTION_CHECK_LIMIT_SECONDS
 mkdir -p "$STORE"
+export CODEX_HOME="$WORK/codex home" # no test writes to the real Codex profile
 
 ok() { PASSES=$((PASSES + 1)); }
 bad() {
